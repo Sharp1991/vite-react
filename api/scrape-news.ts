@@ -1,112 +1,110 @@
-import type { VercelRequest, VercelResponse } from "@vercel/node";
+// File: /api/scrape-news.ts
+import { VercelRequest, VercelResponse } from "@vercel/node";
 import { createClient } from "@supabase/supabase-js";
+import fetch from "node-fetch";
 import * as cheerio from "cheerio";
+import OpenAI from "openai";
 
 const supabase = createClient(
   process.env.SUPABASE_URL!,
   process.env.SUPABASE_ANON_KEY!
 );
 
-export default async function handler(
-  req: VercelRequest,
-  res: VercelResponse
-) {
-  // Set response timeout
-  res.setTimeout(10000, () => {
-    return res.status(408).json({ error: "Request timeout" });
-  });
+const openai = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY!
+});
 
+const HOME_URL = "https://theshillongtimes.com/";
+
+export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
-    // 1️⃣ Fetch with headers
-    const response = await fetch("https://theshillongtimes.com/", {
-      headers: {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
-        "Accept-Language": "en-US,en;q=0.5",
-        "Accept-Encoding": "gzip, deflate, br",
-        "Connection": "keep-alive",
-      }
-    });
-
-    if (!response.ok) {
-      throw new Error(`Failed to fetch: ${response.status} ${response.statusText}`);
-    }
-
-    const html = await response.text();
+    // 1️⃣ Fetch homepage HTML
+    const homepage = await fetch(HOME_URL, { headers: { "User-Agent": "Mozilla/5.0" } });
+    if (!homepage.ok) throw new Error("Failed to fetch homepage");
+    const html = await homepage.text();
     const $ = cheerio.load(html);
 
     const articles: any[] = [];
+    let count = 0;
 
-    // 2️⃣ Try multiple selectors
-    const selectors = [
-      "article",
-      ".td_module_wrap",
-      ".post",
-      ".tdb_module_loop",
-      ".td-block-span6"
-    ];
+    // 2️⃣ Extract article links and titles
+    $("h3 a, h2 a, .td_module_title a").each((_, el) => {
+      const title = $(el).text().trim();
+      let link = $(el).attr("href");
+      if (!title || !link) return;
 
-    selectors.forEach(selector => {
-      $(selector).each((_, el) => {
-        const $el = $(el);
-        
-        // Try different title selectors
-        const title = $el.find(".entry-title, .td-module-title, h3 a, h2 a").text().trim();
-        
-        // Try different link selectors
-        let link = $el.find("a").first().attr("href");
-        
-        // Try different image selectors (including lazy loading)
-        const image = 
-          $el.find("img").attr("data-src") ||
-          $el.find("img").attr("data-lazy-src") ||
-          $el.find("img").attr("src");
+      // Ensure absolute URL
+      if (!link.startsWith("http")) link = `https://theshillongtimes.com${link}`;
 
-        if (!title || !link) return;
-
-        // Ensure absolute URL
-        if (link && !link.startsWith("http")) {
-          link = `https://theshillongtimes.com${link.startsWith("/") ? link : "/" + link}`;
-        }
-
-        // Avoid duplicates in this run
-        if (!articles.some(a => a.link === link)) {
-          articles.push({
-            title,
-            link,
-            image,
-            source: "Shillong Times",
-            published_at: new Date().toISOString(),
-          });
-        }
-      });
+      articles.push({ title, link });
     });
 
-    console.log(`Found ${articles.length} articles`);
+    // 3️⃣ Fetch each article for image, date, and summary
+    for (const [i, article] of articles.entries()) {
+      try {
+        const pageResp = await fetch(article.link, { headers: { "User-Agent": "Mozilla/5.0" } });
+        if (!pageResp.ok) continue;
+        const pageHtml = await pageResp.text();
+        const $$ = cheerio.load(pageHtml);
 
-    // 3️⃣ Insert into Supabase
-    if (articles.length > 0) {
-      const { error } = await supabase
-        .from("news")
-        .upsert(articles, { onConflict: "link" });
+        // Extract image
+        const image =
+          $$('meta[property="og:image"]').attr("content") ||
+          $$("article img").first().attr("src") ||
+          "";
 
-      if (error) {
-        console.error("Supabase error:", error);
+        // Extract published date
+        const published_at =
+          $$("time").attr("datetime") ||
+          $$('meta[property="article:published_time"]').attr("content") ||
+          new Date().toISOString();
+
+        // Extract main text for AI summary
+        const text =
+          $$('meta[property="og:description"]').attr("content") ||
+          $$("article p").map((i, el) => $$(el).text()).get().join(" ");
+
+        // Generate AI summary (1 paragraph)
+        let summary = "";
+        try {
+          const aiResp = await openai.chat.completions.create({
+            model: "gpt-4o-mini",
+            messages: [
+              { role: "user", content: `Write a concise 1-paragraph summary:\n\n${text}` }
+            ],
+            temperature: 0.7
+          });
+          summary = aiResp.choices[0].message.content;
+        } catch (err) {
+          console.error("OpenAI summary failed:", err);
+          summary = text.slice(0, 200) + "..."; // fallback
+        }
+
+        // Add numbering
+        article.number = i + 1;
+        article.image = image;
+        article.published_at = published_at;
+        article.summary = summary;
+        article.source = "Shillong Times";
+
+        // Upsert to Supabase
+        const { error } = await supabase
+          .from("news_summaries")
+          .upsert(article, { onConflict: ["link"] });
+
+        if (error) console.error("Supabase upsert error:", error);
+      } catch (err) {
+        console.error("Article fetch error:", article.link, err);
       }
     }
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       count: articles.length,
-      articles: articles.slice(0, 5) // Return first 5 for debugging
+      articles: articles.slice(0, 10) // return first 10 for debugging
     });
-
-  } catch (error: any) {
-    console.error("Scraping error:", error);
-    return res.status(500).json({
-      error: "Scraping failed",
-      details: error.message,
-      stack: process.env.NODE_ENV === "development" ? error.stack : undefined
-    });
+  } catch (err: any) {
+    console.error("Scraper error:", err);
+    res.status(500).json({ error: "Scraper failed", details: err.message });
   }
 }
