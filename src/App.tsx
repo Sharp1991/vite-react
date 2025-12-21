@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { supabase } from "./lib/supabase";
 
 type NewsItem = {
   id: string;
@@ -10,7 +9,6 @@ type NewsItem = {
   source: string;
   published_at: string;
   category?: string;
-  language?: string;
 };
 
 export default function App() {
@@ -18,19 +16,21 @@ export default function App() {
   const [index, setIndex] = useState(0);
   const [startX, setStartX] = useState(0);
   const [direction, setDirection] = useState<"left" | "right">("left");
+  const [loading, setLoading] = useState(true);
 
+  // ✅ Fetch from API (NOT Supabase)
   useEffect(() => {
     async function fetchNews() {
-      const { data, error } = await supabase
-        .from("news")
-        .select("*")
-        .order("published_at", { ascending: false });
-
-      if (!error && data) {
-        setNewsList(data);
+      try {
+        const res = await fetch("/api/get-news");
+        const data = await res.json();
+        setNewsList(data || []);
+      } catch (err) {
+        console.error("Failed to fetch news", err);
+      } finally {
+        setLoading(false);
       }
     }
-
     fetchNews();
   }, []);
 
@@ -55,15 +55,15 @@ export default function App() {
 
   const news = newsList[index];
 
-  if (!news) {
+  if (loading || !news) {
     return (
       <div style={{
         height: "100vh",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        color: "#fff",
-        background: "#000"
+        background: "#000",
+        color: "#fff"
       }}>
         Loading Meghalaya News…
       </div>
