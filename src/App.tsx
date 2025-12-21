@@ -3,6 +3,8 @@ import { useState } from "react";
 type NewsItem = {
   title: string;
   summary: string;
+  image: string;
+  link: string;
 };
 
 const dummyNews: NewsItem[] = [
@@ -10,16 +12,25 @@ const dummyNews: NewsItem[] = [
     title: "Meghalaya CM launches new rural scheme",
     summary:
       "The Chief Minister of Meghalaya launched a new rural development scheme aimed at improving infrastructure and employment opportunities in remote areas.",
+    image:
+      "https://images.unsplash.com/photo-1581090700227-1e37b190418e",
+    link: "https://example.com/article-1",
   },
   {
     title: "Heavy rainfall alert issued in East Khasi Hills",
     summary:
       "The meteorological department has issued a heavy rainfall warning for East Khasi Hills district. Residents are advised to remain cautious.",
+    image:
+      "https://images.unsplash.com/photo-1501594907352-04cda38ebc29",
+    link: "https://example.com/article-2",
   },
   {
     title: "Tourism in Shillong sees winter boost",
     summary:
       "Shillong experiences a surge in tourist arrivals this winter season, with hotels and local businesses reporting increased activity.",
+    image:
+      "https://images.unsplash.com/photo-1548013146-72479768bada",
+    link: "https://example.com/article-3",
   },
 ];
 
@@ -70,45 +81,77 @@ export default function App() {
         style={{
           maxWidth: "640px",
           width: "92%",
-          background: "rgba(0,0,0,0.65)",
+          background: "rgba(0,0,0,0.7)",
           borderRadius: "20px",
-          padding: "28px",
           boxShadow: "0 20px 40px rgba(0,0,0,0.4)",
-          textAlign: "center",
           animation: `${
             direction === "up" ? "slideUp" : "slideDown"
           } 0.35s ease`,
-          backdropFilter: "blur(6px)",
+          overflow: "hidden",
         }}
       >
-        <h2
+        {/* Image */}
+        <img
+          src={news.image}
+          alt={news.title}
           style={{
-            marginBottom: "14px",
-            fontSize: "22px",
-            fontWeight: 600,
+            width: "100%",
+            height: "220px",
+            objectFit: "cover",
           }}
-        >
-          {news.title}
-        </h2>
+        />
 
-        <p
-          style={{
-            fontSize: "16px",
-            lineHeight: "1.65",
-            color: "#d1d5db",
-          }}
-        >
-          {news.summary}
-        </p>
+        {/* Content */}
+        <div style={{ padding: "24px", textAlign: "center" }}>
+          <h2
+            style={{
+              marginBottom: "12px",
+              fontSize: "22px",
+              fontWeight: 600,
+            }}
+          >
+            {news.title}
+          </h2>
 
-        <div
-          style={{
-            marginTop: "28px",
-            fontSize: "12px",
-            color: "#9ca3af",
-          }}
-        >
-          Swipe up ⬆️ • Swipe down ⬇️
+          <p
+            style={{
+              fontSize: "16px",
+              lineHeight: "1.6",
+              color: "#d1d5db",
+            }}
+          >
+            {news.summary}
+          </p>
+
+          {/* Read more */}
+          <a
+            href={news.link}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              display: "inline-block",
+              marginTop: "20px",
+              padding: "10px 18px",
+              borderRadius: "999px",
+              background: "#2563eb",
+              color: "#fff",
+              textDecoration: "none",
+              fontSize: "14px",
+              fontWeight: 500,
+            }}
+          >
+            Read full article →
+          </a>
+
+          <div
+            style={{
+              marginTop: "20px",
+              fontSize: "12px",
+              color: "#9ca3af",
+            }}
+          >
+            Swipe up ⬆️ • Swipe down ⬇️
+          </div>
         </div>
       </div>
 
