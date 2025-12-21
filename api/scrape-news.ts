@@ -68,7 +68,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const summary = summaryResponse.choices[0].message.content;
 
         // Insert into Supabase
-        const { error } = await supabase.from("news").upsert(
+        const { error } = await supabase.from("news_summaries").upsert(
           {
             title: article.title,
             link: article.link,
