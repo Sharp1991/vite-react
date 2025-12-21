@@ -16,7 +16,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const response = await fetch('https://www.shillongtimes.com'); // replace with actual site
+    const response = await fetch('https://www.theshillongtimes.com'); // replace with actual site
     const html = await response.text();
     const $ = cheerio.load(html);
 
