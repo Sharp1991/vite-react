@@ -1,90 +1,62 @@
-// /api/scrape-news.ts
-import { createClient } from '@supabase/supabase-js'
-import fetch from 'node-fetch'
-import * as cheerio from 'cheerio'
-import OpenAI from 'openai'
+import type { VercelRequest, VercelResponse } from "@vercel/node";
+import { createClient } from "@supabase/supabase-js";
+import * as cheerio from "cheerio";
 
 const supabase = createClient(
   process.env.SUPABASE_URL!,
-  process.env.SUPABASE_ANON_KEY!
-)
+  process.env.SUPABASE_KEY!
+);
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY!
-})
-
-const HOME_URL = 'https://theshillongtimes.com/'
-
-export default async function handler(req, res) {
+export default async function handler(
+  req: VercelRequest,
+  res: VercelResponse
+) {
   try {
-    const homepage = await fetch(HOME_URL)
-    const html = await homepage.text()
-    const $ = cheerio.load(html)
+    // 1️⃣ Fetch news page
+    const response = await fetch("https://theshillongtimes.com/");
+    const html = await response.text();
 
-    const links = new Set<string>()
+    // 2️⃣ Load HTML
+    const $ = cheerio.load(html);
 
-    $('h3 a').each((_, el) => {
-      let link = $(el).attr('href')
-      if (!link) return
-      if (!link.startsWith('http')) {
-        link = `https://theshillongtimes.com${link}`
-      }
-      links.add(link)
-    })
+    const articles: any[] = [];
 
-    let processed = 0
+    // 3️⃣ Parse articles (basic selectors)
+    $("article").each((_, el) => {
+      const title = $(el).find("h3, h2").first().text().trim();
+      const link = $(el).find("a").first().attr("href");
+      const image =
+        $(el).find("img").first().attr("src") || null;
 
-    for (const link of links) {
-      try {
-        const page = await fetch(link)
-        const pageHtml = await page.text()
-        const $$ = cheerio.load(pageHtml)
+      if (!title || !link) return;
 
-        const title =
-          $$('meta[property="og:title"]').attr('content') ||
-          $$('h1').first().text().trim()
+      articles.push({
+        title,
+        link: link.startsWith("http")
+          ? link
+          : `https://theshillongtimes.com${link}`,
+        image,
+        source: "Shillong Times",
+        published_at: new Date().toISOString(),
+      });
+    });
 
-        if (!title) continue
-
-        const text = $$('article p')
-          .map((_, p) => $$(p).text())
-          .get()
-          .join(' ')
-          .slice(0, 4000)
-
-        if (!text) continue
-
-        const ai = await openai.chat.completions.create({
-          model: 'gpt-4o-mini',
-          messages: [
-            { role: 'user', content: `Summarize in 4 lines:\n${text}` }
-          ]
-        })
-
-        const summary = ai.choices[0]?.message?.content
-        if (!summary) continue
-
-        const image =
-          $$('meta[property="og:image"]').attr('content') || ''
-
-        await supabase.from('news_summaries').upsert(
-          {
-            title,
-            summary,
-            link,
-            image
-          },
-          { onConflict: ['link'] }
-        )
-
-        processed++
-      } catch (e) {
-        console.error('Article failed:', link)
-      }
+    // 4️⃣ Insert into Supabase (ignore duplicates)
+    for (const article of articles) {
+      await supabase
+        .from("news")
+        .upsert(article, { onConflict: "link" });
     }
 
-    res.json({ success: true, processed })
-  } catch (err) {
-    res.status(500).json({ error: 'Scraper failed' })
+    return res.status(200).json({
+      success: true,
+      inserted: articles.length,
+    });
+  } catch (error: any) {
+    console.error(error);
+    return res.status(500).json({
+      error: "Scraping failed",
+      details: error.message,
+    });
   }
 }
