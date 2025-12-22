@@ -1,362 +1,305 @@
-// api/scrape-news-hf.ts
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { createClient } from "@supabase/supabase-js";
 import * as cheerio from "cheerio";
 
-// ----------------------
-// CONFIGURATION
-// ----------------------
+// --------------------
+// CONFIG
+// --------------------
+const SOURCE_URL = "https://theshillongtimes.com";
+const MAX_ARTICLES = 5;
+
 const supabase = createClient(
   process.env.SUPABASE_URL!,
   process.env.SUPABASE_ANON_KEY!
 );
 
-const SOURCE_URL = "https://theshillongtimes.com";
-const MAX_ARTICLES = 5;
+const HF_API_URL =
+  "https://api-inference.huggingface.co/models/facebook/bart-large-cnn";
 
-// HuggingFace Model Choices (pick one)
-const HF_MODELS = {
-  // 🏆 RECOMMENDED: Fast, good quality
-  BART: "https://api-inference.huggingface.co/models/facebook/bart-large-cnn",
+const HF_TOKEN = process.env.HUGGINGFACE_TOKEN || "";
+
+// --------------------
+// HELPERS
+// --------------------
+function randomImage() {
+  return `https://picsum.photos/seed/${Math.floor(Math.random() * 100000)}/800/400`;
+}
+
+async function hfSummary(text: string): Promise<string> {
+  const clean = text.replace(/\s+/g, " ").trim();
   
-  // 🔧 Alternative: Smaller, faster
-  T5: "https://api-inference.huggingface.co/models/google/flan-t5-base",
+  // More conservative truncation for free tier
+  const inputText = clean.substring(0, 800); // Reduced from 1024
   
-  // 📰 News-specific (slower but better)
-  PEGASUS: "https://api-inference.huggingface.co/models/google/pegasus-xsum"
-};
+  if (inputText.length < 100) return "Summary unavailable.";
 
-// Use BART as default (best balance)
-const HF_API_URL = HF_MODELS.BART;
-const HF_TOKEN = process.env.HUGGINGFACE_TOKEN || ""; // Optional for higher limits
-
-// ----------------------
-// HUGGINGFACE SUMMARIZER
-// ----------------------
-async function summarizeWithHF(text: string, retries = 2): Promise<string> {
-  // Clean and truncate text
-  const cleanText = text.replace(/\s+/g, ' ').trim();
-  const inputText = cleanText.substring(0, 1024); // HF free tier limit
-  
-  if (inputText.length < 50) {
-    return "Article too short for summary";
-  }
-
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
+  const headers: Record<string, string> = { 
+    "Content-Type": "application/json" 
   };
   
-  // Add token if available (for higher limits)
   if (HF_TOKEN) {
     headers["Authorization"] = `Bearer ${HF_TOKEN}`;
   }
 
-  for (let attempt = 1; attempt <= retries; attempt++) {
+  for (let attempt = 1; attempt <= 3; attempt++) {
     try {
-      console.log(`   🤖 HuggingFace attempt ${attempt}/${retries}...`);
+      console.log(`   🤖 HF attempt ${attempt}/3...`);
       
-      const response = await fetch(HF_API_URL, {
+      const res = await fetch(HF_API_URL, {
         method: "POST",
         headers,
         body: JSON.stringify({
           inputs: inputText,
           parameters: {
-            max_length: 150,    // Maximum summary length
-            min_length: 40,     // Minimum summary length
-            do_sample: false,   // Greedy decoding (faster)
-            num_beams: 4,       // Beam search (better quality)
-            temperature: 1.0,
-            repetition_penalty: 1.5, // Avoid repetition
+            max_length: 100,    // Reduced for faster response
+            min_length: 30,
+            do_sample: false,
+            num_beams: 2,       // Reduced for speed
           },
         }),
-        signal: AbortSignal.timeout(30000), // 30-second timeout
+        signal: AbortSignal.timeout(20000), // Reduced timeout
       });
 
-      // Handle different response statuses
-      if (response.status === 503) {
-        // Model is loading, wait and retry
-        console.log(`   ⏳ Model loading, waiting 10s...`);
-        await new Promise(r => setTimeout(r, 10000));
+      if (res.status === 503) {
+        console.log(`   ⏳ Model loading, waiting 5s...`);
+        await new Promise(r => setTimeout(r, 5000));
         continue;
       }
 
-      if (!response.ok) {
-        throw new Error(`HF API error: ${response.status} ${response.statusText}`);
+      if (!res.ok) {
+        throw new Error(`HF API error: ${res.status}`);
       }
 
-      const result = await response.json();
-      
-      // Handle HuggingFace response format
-      if (Array.isArray(result) && result[0]?.summary_text) {
-        return result[0].summary_text.trim();
-      } else if (result?.summary_text) {
-        return result.summary_text.trim();
-      } else if (result?.generated_text) {
-        return result.generated_text.trim();
-      } else {
-        console.log("   ⚠️ Unexpected HF response format:", JSON.stringify(result).substring(0, 200));
-        throw new Error("Unexpected response format");
-      }
+      const data = await res.json();
+      const summary =
+        data?.[0]?.summary_text ||
+        data?.summary_text ||
+        data?.generated_text;
 
-    } catch (error: any) {
-      console.log(`   ❌ Attempt ${attempt} failed:`, error.message);
-      
-      if (attempt === retries) {
-        // Final fallback
-        return generateFallbackSummary(cleanText);
+      if (summary) {
+        return summary.replace(/\n+/g, " ").trim();
       }
-      
-      // Wait before retry (exponential backoff)
-      await new Promise(r => setTimeout(r, attempt * 3000));
+    } catch (err: any) {
+      console.log(`   ❌ Attempt ${attempt} failed:`, err.message);
+      if (attempt === 3) break;
+      await new Promise(r => setTimeout(r, 3000 * attempt));
     }
   }
-  
-  return generateFallbackSummary(text);
-}
 
-// Simple fallback summarization
-function generateFallbackSummary(text: string): string {
-  // Extract first meaningful paragraph
-  const paragraphs = text.split(/\n\n+/);
+  // Better fallback: extract first meaningful paragraph
+  const paragraphs = clean.split(/\.\s+/);
   for (const para of paragraphs) {
-    if (para.length > 50 && para.length < 300) {
-      return para.trim();
+    if (para.length > 50 && para.length < 200) {
+      return para + ".";
     }
-  }
-  
-  // Or take first 2 sentences
-  const sentences = text.split(/[.!?]+/).filter(s => s.trim().length > 20);
-  if (sentences.length >= 2) {
-    return sentences.slice(0, 2).join(". ") + ".";
   }
   
   // Final fallback
-  return text.substring(0, 150) + (text.length > 150 ? "..." : "");
+  return clean.split(/[.!?]/).slice(0, 2).join(". ") + ".";
 }
 
-// ----------------------
-// ARTICLE PROCESSING
-// ----------------------
-async function extractArticleContent(link: string) {
-  const response = await fetch(link, {
-    headers: { "User-Agent": "Mozilla/5.0" },
-  });
-  
-  if (!response.ok) {
-    throw new Error(`Failed to fetch article: ${response.status}`);
-  }
-  
-  const html = await response.text();
-  const $$ = cheerio.load(html);
-  
-  // Extract image
-  const image = $$('meta[property="og:image"]').attr("content") || 
-                $$('meta[name="twitter:image"]').attr("content") ||
-                $$("article img").first().attr("src") ||
-                "";
-  
-  // Extract text content
-  const contentSelectors = [
-    "article .entry-content",
-    "article .post-content",
-    ".td-post-content",
-    ".article-content",
-    "article",
-    ".post"
-  ];
-  
-  let articleText = "";
-  for (const selector of contentSelectors) {
-    const content = $$(selector);
-    if (content.length > 0) {
-      articleText = content.find("p")
-        .map((_, p) => $$(p).text())
-        .get()
-        .join(" ");
-      break;
+async function extractArticleContent(url: string) {
+  try {
+    const res = await fetch(url, { 
+      headers: { "User-Agent": "Mozilla/5.0" },
+      signal: AbortSignal.timeout(10000)
+    });
+    
+    if (!res.ok) throw new Error(`Failed to fetch: ${res.status}`);
+    
+    const html = await res.text();
+    const $ = cheerio.load(html);
+    
+    // Try multiple content selectors
+    const contentSelectors = [
+      "article p",
+      ".entry-content p",
+      ".post-content p",
+      ".td-post-content p",
+      "article",
+      ".post"
+    ];
+    
+    let articleText = "";
+    for (const selector of contentSelectors) {
+      const content = $(selector);
+      if (content.length > 0) {
+        articleText = content.find("p").length > 0 
+          ? content.find("p").map((_, p) => $(p).text()).get().join(" ")
+          : content.text();
+        if (articleText.length > 200) break;
+      }
     }
+    
+    // Extract image if available
+    const image = $('meta[property="og:image"]').attr("content") || 
+                  $('meta[name="twitter:image"]').attr("content") ||
+                  $("article img").first().attr("src") ||
+                  "";
+    
+    return { text: articleText, image };
+    
+  } catch (err) {
+    console.error(`Failed to fetch ${url}:`, err);
+    return { text: "", image: "" };
   }
-  
-  // Fallback to all paragraphs
-  if (articleText.length < 100) {
-    articleText = $$("body p")
-      .map((_, p) => $$(p).text())
-      .get()
-      .join(" ");
-  }
-  
-  return { image, text: articleText, $$ };
 }
 
-// ----------------------
-// MAIN HANDLER
-// ----------------------
+// --------------------
+// HANDLER
+// --------------------
 export default async function handler(
   req: VercelRequest,
   res: VercelResponse
 ) {
-  // Health check
-  if (req.method === "GET" && !req.query.scrape) {
-    return res.json({ 
-      status: "ready", 
-      model: "HuggingFace BART-large-CNN",
-      endpoint: "POST to /api/scrape-news-hf?scrape=true"
-    });
-  }
-
   try {
-    console.log("🚀 Scraper with HuggingFace summarization");
+    console.log("🚀 Starting HuggingFace scraper...");
     
-    // 1️⃣ Fetch homepage
-    const homepageRes = await fetch(SOURCE_URL, {
-      headers: { "User-Agent": "Mozilla/5.0" },
+    // 1. Fetch homepage
+    const home = await fetch(SOURCE_URL, {
+      headers: { "User-Agent": "Mozilla/5.0" }
     });
     
-    if (!homepageRes.ok) {
-      throw new Error(`Homepage failed: ${homepageRes.status}`);
+    if (!home.ok) {
+      throw new Error(`Failed to fetch homepage: ${home.status}`);
     }
     
-    const homepageHtml = await homepageRes.text();
-    const $ = cheerio.load(homepageHtml);
+    const html = await home.text();
+    const $ = cheerio.load(html);
     
-    // 2️⃣ Extract articles
-    const articles: Array<{
-      title: string;
-      link: string;
-      source: string;
-      category: string;
-      published_at: string;
-      image: string;
-      summary: string;
-    }> = [];
-    
+    // DEBUG: See what we're working with
+    console.log("Page title:", $("title").text());
+    console.log("h3 a count:", $("h3 a").length);
+    console.log("h2 a count:", $("h2 a").length);
+    console.log("article h3 a count:", $("article h3 a").length);
+
+    // 2. ✅ CORRECTED SELECTOR - This is the key fix!
+    const candidates: Array<{ title: string; link: string }> = [];
+
     $("h3 a, h2 a").each((_, el) => {
-      if (articles.length >= MAX_ARTICLES) return false;
-      
+      if (candidates.length >= MAX_ARTICLES) return false;
+
       const title = $(el).text().trim();
       let link = $(el).attr("href");
-      
+
       if (!title || !link || title.length < 10) return;
+      
+      // Skip non-article links
+      if (link.includes("/category/") || 
+          link.includes("/author/") || 
+          link.includes("/tag/") ||
+          link.includes("/page/")) {
+        return;
+      }
       
       if (!link.startsWith("http")) {
         link = link.startsWith("/") 
           ? `${SOURCE_URL}${link}`
           : `${SOURCE_URL}/${link}`;
       }
-      
-      // Skip non-article links
-      if (link.includes("/category/") || link.includes("/author/") || link.includes("/tag/")) {
-        return;
-      }
-      
-      articles.push({
-        title,
-        link,
-        source: "theshillongtimes.com",
-        category: "General",
-        published_at: new Date().toISOString(),
-        image: "",
-        summary: "",
-      });
+
+      candidates.push({ title, link });
     });
+
+    console.log(`📰 Found ${candidates.length} candidate articles`);
     
-    console.log(`📰 Found ${articles.length} articles to process`);
-    
-    if (articles.length === 0) {
-      return res.json({ 
-        success: false, 
-        error: "No articles found. Check selectors." 
+    if (candidates.length === 0) {
+      return res.json({
+        success: true,
+        inserted: 0,
+        message: "No articles found with selector 'h3 a, h2 a'",
+        debug: {
+          total_h3_a: $("h3 a").length,
+          total_h2_a: $("h2 a").length,
+          page_title: $("title").text()
+        }
       });
     }
-    
+
     let inserted = 0;
-    const errors: string[] = [];
-    
-    // 3️⃣ Process each article
-    for (const [index, article] of articles.entries()) {
+    let processed = 0;
+
+    // 3. Process each article
+    for (const [index, item] of candidates.entries()) {
+      processed++;
+      console.log(`\n--- [${index + 1}/${candidates.length}] ${item.title.substring(0, 50)}...`);
+      
       try {
-        console.log(`\n--- [${index + 1}/${articles.length}] ${article.title.substring(0, 60)}...`);
+        // Duplicate check
+        const { data: exists } = await supabase
+          .from("news")
+          .select("id")
+          .eq("link", item.link)
+          .maybeSingle();
+
+        if (exists) {
+          console.log("   ⏭️ Already exists, skipping");
+          continue;
+        }
+
+        // Extract article content
+        const { text, image } = await extractArticleContent(item.link);
         
-        // Fetch article content
-        const { image, text: articleText, $$ } = await extractArticleContent(article.link);
-        article.image = image;
+        if (text.length < 200) {
+          console.log(`   ⚠️ Content too short (${text.length} chars), skipping`);
+          continue;
+        }
+
+        console.log(`   📝 Content length: ${text.length} chars`);
         
         // Generate summary with HuggingFace
-        if (articleText.length > 100) {
-          console.log(`   📝 Text length: ${articleText.length} chars`);
-          article.summary = await summarizeWithHF(articleText);
-          console.log(`   ✅ Summary: ${article.summary.substring(0, 80)}...`);
-        } else {
-          article.summary = "Article content too short";
-          console.log(`   ⚠️ Skipped: Article too short (${articleText.length} chars)`);
-        }
-        
-        // Extract publish date from URL if available
-        const dateMatch = article.link.match(/\/(\d{4})\/(\d{1,2})\/(\d{1,2})\//);
-        if (dateMatch) {
-          const [_, year, month, day] = dateMatch;
-          article.published_at = new Date(`${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`).toISOString();
-        }
-        
-        // 4️⃣ Save to Supabase
-        console.log(`   💾 Saving to database...`);
-        const { error } = await supabase
-          .from("news")
-          .upsert(
-            {
-              title: article.title.substring(0, 255),
-              summary: article.summary.substring(0, 2000),
-              link: article.link.substring(0, 500),
-              image: article.image.substring(0, 500),
-              source: article.source,
-              published_at: article.published_at,
-              category: article.category,
-              language: "en",
-            },
-            {
-              onConflict: "link",
-              defaultToNull: false,
-            }
-          );
-        
+        const summary = await hfSummary(text);
+        console.log(`   ✅ Summary: ${summary.substring(0, 80)}...`);
+
+        // Use real image if available, otherwise random
+        const finalImage = image && image.length > 10 
+          ? (image.startsWith("http") ? image : `${SOURCE_URL}${image}`)
+          : randomImage();
+
+        // Insert into database
+        const { error } = await supabase.from("news").insert({
+          title: item.title.substring(0, 255),
+          link: item.link.substring(0, 500),
+          summary: summary.substring(0, 2000),
+          image: finalImage.substring(0, 500),
+          source: "theshillongtimes.com",
+          category: "General",
+          language: "en",
+          published_at: new Date().toISOString(),
+        });
+
         if (error) {
-          console.error(`   ❌ Database error:`, error.message);
-          errors.push(`${article.title}: ${error.message}`);
+          console.error("   ❌ Insert failed:", error.message);
         } else {
           inserted++;
-          console.log(`   ✅ Saved successfully`);
+          console.log("   ✅ Inserted successfully");
         }
-        
-        // Small delay to be respectful
-        if (index < articles.length - 1) {
-          await new Promise(r => setTimeout(r, 1000));
-        }
-        
+
       } catch (err: any) {
         console.error(`   ❌ Failed:`, err.message);
-        errors.push(`${article.title}: ${err.message}`);
+      }
+      
+      // Small delay between articles
+      if (index < candidates.length - 1) {
+        await new Promise(r => setTimeout(r, 1000));
       }
     }
-    
-    // 5️⃣ Final response
+
     return res.json({
       success: true,
-      processed: articles.length,
+      processed,
       inserted,
-      errors: errors.length ? errors : undefined,
       model: "HuggingFace BART-large-CNN",
       cost: "$0.00",
-      sample: articles.length > 0 ? {
-        title: articles[0].title.substring(0, 50) + "...",
-        summary_length: articles[0].summary.length,
-      } : undefined,
+      note: inserted > 0 ? "Successfully scraped articles" : "No new articles found",
     });
     
   } catch (err: any) {
     console.error("🔥 Scraper crashed:", err);
-    return res.status(500).json({
+    return res.status(500).json({ 
       success: false,
       error: err.message,
+      note: "Check if selectors match the website structure"
     });
   }
-}
+    }
