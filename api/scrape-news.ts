@@ -6,16 +6,16 @@ import * as cheerio from "cheerio";
 // CONFIGURATION
 // --------------------
 const SOURCE_URL = "https://theshillongtimes.com";
-const MAX_ARTICLES_PER_SECTION = 8;
-const MAX_TOTAL_ARTICLES = 20;
+const MAX_ARTICLES_PER_SECTION = 10; // Increased from 8
+const MAX_TOTAL_ARTICLES = 25; // Increased from 20
 
 const supabase = createClient(
   process.env.SUPABASE_URL!,
   process.env.SUPABASE_ANON_KEY!
 );
 
-// HuggingFace model
-const HF_API_URL = "https://api-inference.huggingface.co/models/facebook/bart-large-cnn";
+// HuggingFace model - use faster model for reliability
+const HF_API_URL = "https://api-inference.huggingface.co/models/google/flan-t5-base"; // Faster than BART
 const HF_TOKEN = process.env.HUGGINGFACE_TOKEN || "";
 
 // --------------------
@@ -46,138 +46,243 @@ const SECTIONS = [
     name: "regional",
     url: "https://theshillongtimes.com/regional-news/",
     category: "Regional"
+  },
+  {
+    name: "editorial",
+    url: "https://theshillongtimes.com/editorial/",
+    category: "Editorial"
   }
 ];
 
 // --------------------
-// SMART IMAGE GENERATION (SIMPLIFIED)
+// SMART IMAGE GENERATION
 // --------------------
 function generateSmartImage(title: string, category: string): string {
   // Clean title for keywords
   const titleWords = title.toLowerCase().split(/\s+/);
   const meaningfulWords = titleWords
-    .filter(word => word.length > 4)
+    .filter(word => word.length > 3)
     .slice(0, 3);
   
   // Category-based keywords
   const categoryKeywords: Record<string, string[]> = {
-    "Meghalaya": ["meghalaya", "shillong", "northeast", "india", "mountains"],
-    "National": ["india", "delhi", "government", "parliament", "news"],
+    "Meghalaya": ["meghalaya", "shillong", "northeast", "hills", "rainfall"],
+    "National": ["india", "delhi", "government", "parliament", "flag"],
     "Sports": ["sports", "cricket", "football", "stadium", "athlete"],
-    "Regional": ["northeast", "assam", "arunachal", "culture", "tradition"],
-    "General": ["news", "headlines", "newspaper", "media", "breaking"]
+    "Regional": ["northeast", "assam", "culture", "tradition", "festival"],
+    "Editorial": ["newspaper", "editorial", "writing", "journalism", "press"],
+    "General": ["news", "headlines", "newspaper", "media", "reporting"]
   };
   
-  // Combine title and category keywords
+  // Combine keywords
   const keywords = [
     ...meaningfulWords,
     ...(categoryKeywords[category] || ["news", "article"])
   ];
   
   const uniqueKeywords = [...new Set(keywords)].filter(k => k);
+  const seed = uniqueKeywords.join("-").substring(0, 40).replace(/[^a-z0-9-]/g, '');
   const timestamp = Date.now();
   
-  // Use Picsum.photos for reliable generic images
-  if (uniqueKeywords.length > 0) {
-    const seed = uniqueKeywords.join("-").substring(0, 30);
-    return `https://picsum.photos/seed/${seed}-${timestamp}/800/600`;
-  }
-  
-  // Fallback: category-based image
-  return `https://picsum.photos/seed/${category}-${timestamp}/800/600`;
+  // Use Picsum.photos with unique seed
+  return `https://picsum.photos/seed/${seed}-${timestamp}/800/600`;
 }
 
 // --------------------
-// CONTENT EXTRACTION (SIMPLIFIED)
+// IMPROVED CONTENT EXTRACTION
 // --------------------
 async function extractArticleContent(url: string): Promise<{ 
   text: string; 
+  success: boolean;
 }> {
   try {
     const response = await fetch(url, {
-      headers: { "User-Agent": "Mozilla/5.0" },
-      signal: AbortSignal.timeout(10000)
+      headers: { 
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+      },
+      signal: AbortSignal.timeout(20000) // Increased timeout
     });
     
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (!response.ok) {
+      console.log(`   ❌ HTTP Error: ${response.status} ${response.statusText}`);
+      return { text: "", success: false };
+    }
     
     const html = await response.text();
     const $ = cheerio.load(html);
     
-    // Extract text content
-    let articleText = "";
+    // Try multiple extraction strategies in order
+    
+    // Strategy 1: Look for article content containers
     const contentSelectors = [
-      "article .td-post-content p",
-      "article p",
-      ".td-post-content p",
-      ".entry-content p"
+      "article .td-post-content",
+      "article .entry-content",
+      ".td-post-content",
+      ".post-content",
+      ".article-content",
+      "article",
+      ".post",
+      ".entry"
     ];
     
+    let bestText = "";
+    let bestLength = 0;
+    
     for (const selector of contentSelectors) {
-      const paragraphs = $(selector)
-        .map((_, p) => $(p).text().trim())
-        .get()
-        .filter(p => p.length > 40);
-      
-      if (paragraphs.length >= 2) {
-        articleText = paragraphs.join(" ");
-        break;
+      const content = $(selector);
+      if (content.length > 0) {
+        // Extract paragraphs from this container
+        const paragraphs = content.find("p")
+          .map((_, p) => $(p).text().trim())
+          .get()
+          .filter(p => {
+            const lower = p.toLowerCase();
+            return p.length > 30 && 
+                   !lower.includes("advertisement") &&
+                   !lower.includes("sponsored") &&
+                   !lower.includes("read also") &&
+                   !lower.includes("also read") &&
+                   !lower.startsWith("share") &&
+                   !lower.match(/^©\s*/) &&
+                   !lower.match(/^follow us/i);
+          });
+        
+        if (paragraphs.length > 0) {
+          const text = paragraphs.join(" ");
+          if (text.length > bestLength) {
+            bestText = text;
+            bestLength = text.length;
+          }
+        }
       }
     }
     
-    return { text: articleText };
+    // Strategy 2: If we found decent content, return it
+    if (bestLength >= 100) {
+      return { text: bestText, success: true };
+    }
     
-  } catch (err) {
-    return { text: "" };
+    // Strategy 3: Extract all paragraphs and filter intelligently
+    const allParagraphs = $("p")
+      .map((_, p) => $(p).text().trim())
+      .get()
+      .filter(p => {
+        const lower = p.toLowerCase();
+        const isMeaningful = p.length > 40;
+        const isNotJunk = !lower.includes("advertisement") &&
+                         !lower.includes("sponsored") &&
+                         !lower.includes("related posts") &&
+                         !lower.includes("also read") &&
+                         !lower.match(/^©\s*20\d{2}/) &&
+                         !lower.match(/^tags?:/i) &&
+                         !lower.match(/^category:/i) &&
+                         !lower.startsWith("share on") &&
+                         !lower.startsWith("follow us");
+        
+        return isMeaningful && isNotJunk;
+      });
+    
+    if (allParagraphs.length >= 2) {
+      const combinedText = allParagraphs.join(" ");
+      if (combinedText.length >= 80) {
+        return { text: combinedText, success: true };
+      }
+    }
+    
+    // Strategy 4: Try meta descriptions
+    const metaDescription = $('meta[property="og:description"]').attr("content") || 
+                           $('meta[name="description"]').attr("content");
+    
+    if (metaDescription && metaDescription.length > 50) {
+      return { text: metaDescription, success: true };
+    }
+    
+    // Strategy 5: Extract text from the whole body (last resort)
+    const bodyText = $("body").text()
+      .replace(/\s+/g, " ")
+      .trim()
+      .substring(0, 1000); // Limit length
+    
+    if (bodyText.length > 100) {
+      return { text: bodyText, success: true };
+    }
+    
+    console.log(`   ⚠️ No meaningful content found`);
+    return { text: "", success: false };
+    
+  } catch (err: any) {
+    console.log(`   ❌ Extraction error: ${err.message}`);
+    return { text: "", success: false };
   }
 }
 
 // --------------------
-// SUMMARY GENERATION (SIMPLIFIED)
+// SMART SUMMARY GENERATION
 // --------------------
-async function generateSummary(text: string): Promise<string> {
-  const cleanText = text.replace(/\s+/g, " ").trim();
-  
-  if (cleanText.length < 300) {
-    return cleanText.substring(0, 200) + (cleanText.length > 200 ? "..." : "");
+async function generateSmartSummary(text: string, title: string): Promise<string> {
+  // If text is very short, enhance it with title
+  if (text.length < 120) {
+    return `${title}. ${text || "Latest news update."}`;
   }
   
-  // Truncate for HuggingFace
-  const inputText = cleanText.substring(0, 800);
+  // Clean and prepare text for HuggingFace
+  const cleanText = text.replace(/\s+/g, " ").trim();
+  const inputText = cleanText.substring(0, 1000); // Limit for API
   
   try {
     const headers: Record<string, string> = { 
       "Content-Type": "application/json" 
     };
     
-    if (HF_TOKEN) headers["Authorization"] = `Bearer ${HF_TOKEN}`;
+    if (HF_TOKEN) {
+      headers["Authorization"] = `Bearer ${HF_TOKEN}`;
+    }
     
     const response = await fetch(HF_API_URL, {
       method: "POST",
       headers,
       body: JSON.stringify({
-        inputs: inputText,
-        parameters: { max_length: 120, min_length: 50 }
+        inputs: `Summarize this news article: ${inputText}`,
+        parameters: { 
+          max_length: 150, 
+          min_length: 60,
+          temperature: 0.7,
+          do_sample: true
+        }
       }),
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(25000),
     });
 
     if (response.ok) {
       const data = await response.json();
-      const summary = data?.[0]?.summary_text || data?.summary_text || "";
-      if (summary) return summary.replace(/\n+/g, " ").trim();
+      const summary = data?.[0]?.generated_text || 
+                     data?.generated_text ||
+                     "";
+      
+      if (summary && summary.length > 40) {
+        return summary.replace(/\n+/g, " ").trim();
+      }
     }
-  } catch (err) {
+  } catch (err: any) {
+    console.log(`   ⚠️ HuggingFace failed: ${err.message}`);
     // Continue to fallback
   }
   
-  // Fallback summary
+  // Fallback 1: Extract first and last meaningful sentences
   const sentences = cleanText.split(/[.!?]+/).filter(s => s.trim().length > 30);
   if (sentences.length >= 2) {
-    return sentences[0] + ". " + sentences[1] + ".";
+    return sentences[0] + ". " + sentences[sentences.length - 1] + ".";
   }
   
-  return cleanText.substring(0, 150) + "...";
+  // Fallback 2: Use first 2-3 sentences
+  if (sentences.length >= 1) {
+    const firstTwo = sentences.slice(0, Math.min(3, sentences.length)).join(". ");
+    return firstTwo + ".";
+  }
+  
+  // Fallback 3: Use title + beginning of text
+  return `${title}. ${cleanText.substring(0, 120)}...`;
 }
 
 // --------------------
@@ -188,10 +293,17 @@ async function scrapeSection(section: typeof SECTIONS[0]) {
   
   try {
     const response = await fetch(section.url, {
-      headers: { "User-Agent": "Mozilla/5.0" }
+      headers: { 
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+      },
+      signal: AbortSignal.timeout(15000)
     });
     
-    if (!response.ok) return [];
+    if (!response.ok) {
+      console.log(`   ⚠️ Failed to fetch section: ${response.status}`);
+      return [];
+    }
     
     const html = await response.text();
     const $ = cheerio.load(html);
@@ -200,38 +312,72 @@ async function scrapeSection(section: typeof SECTIONS[0]) {
       title: string;
       link: string;
       category: string;
+      section: string;
     }> = [];
     
-    $("h3 a, h2 a, h1 a").each((_, el) => {
-      if (articles.length >= MAX_ARTICLES_PER_SECTION) return false;
+    // Look for article links - expanded selectors
+    const linkSelectors = [
+      "h3 a", 
+      "h2 a", 
+      "h1 a",
+      ".td-module-title a",
+      ".entry-title a",
+      ".post-title a",
+      "a[href*='/2024/']",
+      "a[href*='/2025/']"
+    ];
+    
+    for (const selector of linkSelectors) {
+      if (articles.length >= MAX_ARTICLES_PER_SECTION) break;
       
-      const title = $(el).text().trim();
-      let link = $(el).attr("href");
-      
-      if (!title || !link || title.length < 10) return;
-      
-      // Skip non-article links
-      if (link.includes("/category/") || link.includes("/author/") || link.includes("/tag/")) {
-        return;
-      }
-      
-      // Make URL absolute
-      if (!link.startsWith("http")) {
-        link = link.startsWith("/") 
-          ? `${SOURCE_URL}${link}`
-          : `${SOURCE_URL}/${link}`;
-      }
-      
-      // Avoid duplicates in this batch
-      if (!articles.some(a => a.link === link)) {
-        articles.push({ title, link, category: section.category });
-      }
-    });
+      $(selector).each((_, el) => {
+        if (articles.length >= MAX_ARTICLES_PER_SECTION) return false;
+        
+        const title = $(el).text().trim();
+        let link = $(el).attr("href");
+        
+        if (!title || !link || title.length < 8) return;
+        
+        // Skip non-article links
+        const invalidPatterns = [
+          "/category/", "/author/", "/tag/", "/page/", 
+          "#", "javascript:", "mailto:", "tel:", ".pdf"
+        ];
+        
+        if (invalidPatterns.some(pattern => link.includes(pattern))) {
+          return;
+        }
+        
+        // Make URL absolute
+        if (!link.startsWith("http")) {
+          link = link.startsWith("/") 
+            ? `${SOURCE_URL}${link}`
+            : `${SOURCE_URL}/${link}`;
+        }
+        
+        // Skip if already in this batch
+        if (articles.some(a => a.link === link)) return;
+        
+        // Additional filter: Should look like an article URL
+        if (link.match(/\/\d{4}\/\d{2}\/\d{2}\//) || 
+            link.includes("-news") || 
+            title.split(" ").length >= 4) {
+          
+          articles.push({
+            title,
+            link,
+            category: section.category,
+            section: section.name
+          });
+        }
+      });
+    }
     
     console.log(`   ✅ Found ${articles.length} articles`);
     return articles;
     
-  } catch (err) {
+  } catch (err: any) {
+    console.log(`   ❌ Error scraping ${section.name}:`, err.message);
     return [];
   }
 }
@@ -244,13 +390,15 @@ export default async function handler(
   res: VercelResponse
 ) {
   try {
-    console.log("🚀 Starting multi-section scraper...");
+    console.log("🚀 Starting optimized multi-section scraper...");
+    console.log("=".repeat(60));
     
-    // Step 1: Scrape all sections
+    // Step 1: Scrape ALL sections
     const allArticles: Array<{
       title: string;
       link: string;
       category: string;
+      section: string;
     }> = [];
     
     for (const section of SECTIONS) {
@@ -258,7 +406,9 @@ export default async function handler(
       allArticles.push(...sectionArticles);
       
       // Small delay between sections
-      await new Promise(r => setTimeout(r, 1000));
+      if (section !== SECTIONS[SECTIONS.length - 1]) {
+        await new Promise(r => setTimeout(r, 1500));
+      }
     }
     
     // Remove duplicates across sections
@@ -266,12 +416,14 @@ export default async function handler(
       new Map(allArticles.map(article => [article.link, article])).values()
     ).slice(0, MAX_TOTAL_ARTICLES);
     
-    console.log(`\n📊 TOTAL: ${uniqueArticles.length} unique articles`);
+    console.log("=".repeat(60));
+    console.log(`📊 TOTAL ARTICLES FOUND: ${uniqueArticles.length} (from ${SECTIONS.length} sections)`);
+    console.log("=".repeat(60));
     
     if (uniqueArticles.length === 0) {
       return res.json({
         success: true,
-        message: "No articles found",
+        message: "No articles found in any section",
         inserted: 0
       });
     }
@@ -279,9 +431,13 @@ export default async function handler(
     // Step 2: Process articles
     let inserted = 0;
     let duplicates = 0;
+    let failed = 0;
+    const results = [];
     
     for (const [index, article] of uniqueArticles.entries()) {
-      console.log(`\n--- [${index + 1}/${uniqueArticles.length}] ${article.category}: ${article.title.substring(0, 60)}...`);
+      console.log(`\n--- [${index + 1}/${uniqueArticles.length}] ${article.category.toUpperCase()} ---`);
+      console.log(`   📰 ${article.title}`);
+      console.log(`   📍 Section: ${article.section}`);
       
       try {
         // Check if already exists
@@ -292,78 +448,165 @@ export default async function handler(
           .maybeSingle();
         
         if (exists) {
-          console.log("   ⏭️ Already exists");
+          console.log("   ⏭️ SKIP: Already exists in database");
           duplicates++;
+          results.push({ 
+            title: article.title, 
+            category: article.category,
+            status: "duplicate" 
+          });
           continue;
         }
         
         // Extract article content
-        const { text } = await extractArticleContent(article.link);
+        console.log("   🔍 Extracting content...");
+        const { text, success: extractionSuccess } = await extractArticleContent(article.link);
         
-        if (text.length < 200) {
-          console.log(`   ⚠️ Content too short (${text.length} chars), skipping`);
+        if (!extractionSuccess || text.length < 50) {
+          console.log(`   ⚠️ SKIP: Content extraction failed (${text.length} chars)`);
+          
+          // Even if extraction failed, try to create a basic article
+          if (text.length > 10) {
+            console.log("   🔄 Creating basic article from limited content...");
+            const summary = `${article.title}. ${text.substring(0, 100)}...`;
+            await insertArticle(article, summary, index);
+            inserted++;
+            continue;
+          }
+          
+          failed++;
+          results.push({ 
+            title: article.title, 
+            category: article.category,
+            status: "no_content",
+            content_length: text.length
+          });
           continue;
         }
         
-        console.log(`   📝 Content: ${text.length} chars`);
+        console.log(`   ✅ Content: ${text.length} characters`);
         
         // Generate summary
-        const summary = await generateSummary(text);
-        console.log(`   📄 Summary: ${summary.length} chars`);
+        console.log("   🤖 Generating summary...");
+        const summary = await generateSmartSummary(text, article.title);
+        console.log(`   📄 Summary: ${summary.length} characters`);
         
-        // Generate smart image (NO has_custom_image tracking)
+        // Insert into database
+        const insertSuccess = await insertArticle(article, summary, index);
+        
+        if (insertSuccess) {
+          inserted++;
+          results.push({ 
+            title: article.title, 
+            category: article.category,
+            status: "inserted",
+            summary_length: summary.length
+          });
+        } else {
+          failed++;
+          results.push({ 
+            title: article.title, 
+            category: article.category,
+            status: "insert_failed"
+          });
+        }
+        
+      } catch (err: any) {
+        console.error(`   ❌ ERROR:`, err.message);
+        failed++;
+        results.push({ 
+          title: article.title, 
+          category: article.category,
+          status: "error",
+          error: err.message 
+        });
+      }
+      
+      // Delay between articles (reduced for speed)
+      if (index < uniqueArticles.length - 1) {
+        await new Promise(r => setTimeout(r, 800));
+      }
+    }
+    
+    // Helper function for database insertion
+    async function insertArticle(
+      article: typeof uniqueArticles[0], 
+      summary: string, 
+      index: number
+    ): Promise<boolean> {
+      try {
+        // Generate image
         const imageUrl = generateSmartImage(article.title, article.category);
-        console.log(`   🖼️ Generated image`);
         
-        // ✅ FIXED INSERT - Only columns that exist in your table
-        const { error } = await supabase.from("news").insert({
-          title: article.title.substring(0, 255),
-          link: article.link.substring(0, 500),
-          summary: summary.substring(0, 2000),
-          image: imageUrl.substring(0, 500),
+        // Prepare insert data
+        const insertData: any = {
+          title: article.title.substring(0, 250),
+          link: article.link.substring(0, 400),
+          summary: summary.substring(0, 1500),
+          image: imageUrl.substring(0, 400),
           source: "theshillongtimes.com",
           category: article.category,
           language: "en",
           published_at: new Date().toISOString(),
-          // NO has_custom_image - removed!
-          // NO section - removed unless you added it to table!
-        });
+        };
         
-        if (error) {
-          console.error("   ❌ Insert failed:", error.message);
-        } else {
-          inserted++;
-          console.log("   ✅ Inserted successfully");
+        // Try to extract date from URL
+        const dateMatch = article.link.match(/\/(\d{4})\/(\d{2})\/(\d{2})\//);
+        if (dateMatch) {
+          const [_, year, month, day] = dateMatch;
+          insertData.published_at = new Date(`${year}-${month}-${day}`).toISOString();
         }
         
+        const { error } = await supabase.from("news").insert(insertData);
+        
+        if (error) {
+          console.error(`   ❌ Database error:`, error.message);
+          return false;
+        }
+        
+        console.log(`   ✅ INSERTED: ${article.title.substring(0, 50)}...`);
+        return true;
+        
       } catch (err: any) {
-        console.error(`   ❌ Failed:`, err.message);
-      }
-      
-      // Delay between articles
-      if (index < uniqueArticles.length - 1) {
-        await new Promise(r => setTimeout(r, 1000));
+        console.error(`   ❌ Insert failed:`, err.message);
+        return false;
       }
     }
     
-    // Step 3: Return results
+    // Step 3: Return comprehensive results
+    console.log("\n" + "=".repeat(60));
+    console.log("🎯 FINAL RESULTS");
+    console.log("=".repeat(60));
+    console.log(`Total articles found: ${uniqueArticles.length}`);
+    console.log(`✅ Inserted: ${inserted}`);
+    console.log(`⚡ Duplicates: ${duplicates}`);
+    console.log(`❌ Failed: ${failed}`);
+    console.log("=".repeat(60));
+    
     return res.json({
       success: true,
       sections_scraped: SECTIONS.length,
       total_articles_found: uniqueArticles.length,
       inserted,
       duplicates,
+      failed,
+      success_rate: `${Math.round((inserted / uniqueArticles.length) * 100)}%`,
       note: inserted > 0 ? 
-        `Added ${inserted} new articles with smart images` : 
-        "All articles already exist in database",
-      sections: SECTIONS.map(s => s.name)
+        `Successfully inserted ${inserted} new articles with optimized extraction` : 
+        "No new articles could be inserted",
+      sections: SECTIONS.map(s => s.name),
+      summary_by_category: results.reduce((acc, result) => {
+        acc[result.category] = (acc[result.category] || 0) + 1;
+        return acc;
+      }, {} as Record<string, number>)
     });
     
   } catch (err: any) {
-    console.error("🔥 Scraper crashed:", err);
+    console.error("\n🔥 SCRAPER CRASHED:", err);
     return res.status(500).json({
       success: false,
-      error: err.message
+      error: err.message,
+      note: "Check Vercel logs for detailed error information"
     });
   }
 }
