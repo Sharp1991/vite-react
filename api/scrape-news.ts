@@ -170,6 +170,21 @@ async function extractArticleContent(
 
   let imageUrl: string | null = null;
 
+  // The Shillong Times often stores its featured image in CSS.
+  // Extract it before checking metadata, which may contain advertisements.
+  const featuredImageRules = html.matchAll(
+    /[^{}]*\.tdb-featured-image-bg[^{}]*\{([^}]*)\}/gi
+  );
+
+  for (const rule of featuredImageRules) {
+    const backgroundMatch = rule[1].match(
+      /background(?:-image)?\s*:\s*url\(\s*(['"]?)(.*?)\1\s*\)/i
+    );
+
+    imageUrl = validImageUrl(backgroundMatch?.[2]);
+    if (imageUrl) break;
+  }
+
   const imageMetaSelectors = [
     'meta[property="og:image:secure_url"]',
     'meta[property="og:image"]',
@@ -178,11 +193,13 @@ async function extractArticleContent(
     'link[rel="image_src"]',
   ];
 
-  for (const selector of imageMetaSelectors) {
-    const element = $(selector).first();
-    const raw = element.attr("content") || element.attr("href");
-    imageUrl = validImageUrl(raw);
-    if (imageUrl) break;
+  if (!imageUrl) {
+    for (const selector of imageMetaSelectors) {
+      const element = $(selector).first();
+      const raw = element.attr("content") || element.attr("href");
+      imageUrl = validImageUrl(raw);
+      if (imageUrl) break;
+    }
   }
 
   if (!imageUrl) {
