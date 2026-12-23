@@ -98,9 +98,9 @@ export default function App() {
         }}
       >
         <img
-          src={news.image || "/fallback.jpg"}
+          src={news.image || "/news-fallback.svg"}
           onError={(e) => {
-            (e.target as HTMLImageElement).src = "/fallback.jpg";
+            (e.target as HTMLImageElement).src = "/news-fallback.svg";
           }}
           style={{
             width: "100%",

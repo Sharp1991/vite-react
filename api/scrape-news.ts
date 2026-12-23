@@ -110,34 +110,6 @@ async function fetchWithRetry(url: string, timeoutMs: number, retries = MAX_RETR
 }
 
 // --------------------
-// DETERMINISTIC IMAGE SEED (same article -> same image, every time)
-// --------------------
-function generateSmartImage(title: string, link: string, category: string): string {
-  const titleWords = title.toLowerCase().split(/\s+/).filter((w) => w.length > 3).slice(0, 3);
-
-  const categoryKeywords: Record<string, string[]> = {
-    Meghalaya: ["meghalaya", "shillong", "northeast", "hills", "rainfall"],
-    National: ["india", "delhi", "government", "parliament", "flag"],
-    Sports: ["sports", "cricket", "football", "stadium", "athlete"],
-    Regional: ["northeast", "assam", "culture", "tradition", "festival"],
-    Editorial: ["newspaper", "editorial", "writing", "journalism", "press"],
-    General: ["news", "headlines", "newspaper", "media", "reporting"],
-  };
-
-  const keywords = [...titleWords, ...(categoryKeywords[category] || ["news", "article"])];
-  const uniqueKeywords = [...new Set(keywords)].filter(Boolean);
-  const base = uniqueKeywords.join("-").substring(0, 40).replace(/[^a-z0-9-]/g, "");
-
-  // Deterministic hash from the article link so the seed never changes on re-runs
-  let hash = 0;
-  for (let i = 0; i < link.length; i++) {
-    hash = (hash * 31 + link.charCodeAt(i)) >>> 0;
-  }
-
-  return `https://picsum.photos/seed/${base}-${hash}/800/600`;
-}
-
-// --------------------
 // CONTENT EXTRACTION
 // --------------------
 const JUNK_PATTERNS = [
@@ -160,12 +132,97 @@ function isJunkParagraph(p: string, minLength: number): boolean {
   return false;
 }
 
-async function extractArticleContent(url: string): Promise<{ text: string; success: boolean }> {
+async function extractArticleContent(
+  url: string
+): Promise<{ text: string; success: boolean; imageUrl: string | null }> {
   const response = await fetchWithRetry(url, 20000);
-  if (!response) return { text: "", success: false };
+  if (!response) return { text: "", success: false, imageUrl: null };
 
   const html = await response.text();
   const $ = cheerio.load(html);
+
+  function validImageUrl(raw: string | undefined): string | null {
+    if (!raw) return null;
+
+    try {
+      const imageUrl = new URL(raw.trim(), url);
+      if (!["http:", "https:"].includes(imageUrl.protocol)) return null;
+
+      // Reject the generic 728x90 site banner.
+      if (/728x90|banner|advert/i.test(imageUrl.pathname)) return null;
+      if (/\.(svg|gif)(?:$|\?)/i.test(imageUrl.pathname)) return null;
+      return imageUrl.href;
+    } catch {
+      return null;
+    }
+  }
+
+  function getImageFromSrcset(srcset: string | undefined): string | null {
+    if (!srcset) return null;
+    const candidates = srcset.split(",").map((item) => item.trim());
+    for (const candidate of candidates.reverse()) {
+      const raw = candidate.split(/\s+/)[0];
+      const image = validImageUrl(raw);
+      if (image) return image;
+    }
+    return null;
+  }
+
+  let imageUrl: string | null = null;
+
+  const imageMetaSelectors = [
+    'meta[property="og:image:secure_url"]',
+    'meta[property="og:image"]',
+    'meta[name="twitter:image"]',
+    'meta[name="twitter:image:src"]',
+    'link[rel="image_src"]',
+  ];
+
+  for (const selector of imageMetaSelectors) {
+    const element = $(selector).first();
+    const raw = element.attr("content") || element.attr("href");
+    imageUrl = validImageUrl(raw);
+    if (imageUrl) break;
+  }
+
+  if (!imageUrl) {
+    const imageSelectors = [
+      "article .td-post-featured-image img",
+      "article .wp-post-image",
+      ".post-thumbnail img",
+      ".featured-image img",
+      "article img",
+    ];
+
+    for (const selector of imageSelectors) {
+      const images = $(selector);
+      for (let i = 0; i < images.length; i++) {
+        const img = images.eq(i);
+        const details = [
+          img.attr("class") || "",
+          img.attr("alt") || "",
+        ].join(" ").toLowerCase();
+
+        if (/logo|avatar|icon|advert|banner/.test(details)) continue;
+
+        const width = Number(img.attr("width") || 0);
+        const height = Number(img.attr("height") || 0);
+        if ((width > 0 && width < 150) || (height > 0 && height < 100)) continue;
+
+        imageUrl =
+          validImageUrl(
+            img.attr("data-src") ||
+            img.attr("data-lazy-src") ||
+            img.attr("data-original") ||
+            img.attr("data-orig-file") ||
+            img.attr("src")
+          ) || getImageFromSrcset(img.attr("srcset"));
+
+        if (imageUrl) break;
+      }
+      if (imageUrl) break;
+    }
+  }
 
   const contentSelectors = [
     "article .td-post-content",
@@ -200,7 +257,9 @@ async function extractArticleContent(url: string): Promise<{ text: string; succe
     }
   }
 
-  if (bestLength >= 100) return { text: bestText, success: true };
+  if (bestLength >= 100) {
+    return { text: bestText, success: true, imageUrl };
+  }
 
   const allParagraphs = $("p")
     .map((_, p) => $(p).text().trim())
@@ -209,20 +268,22 @@ async function extractArticleContent(url: string): Promise<{ text: string; succe
 
   if (allParagraphs.length >= 2) {
     const combined = allParagraphs.join(" ");
-    if (combined.length >= 80) return { text: combined, success: true };
+    if (combined.length >= 80) {
+      return { text: combined, success: true, imageUrl };
+    }
   }
 
   const metaDescription =
-    $('meta[property="og:description"]').attr("content") || $('meta[name="description"]').attr("content");
+    $('meta[property="og:description"]').attr("content") ||
+    $('meta[name="description"]').attr("content");
 
   if (metaDescription && metaDescription.length > 50) {
-    return { text: metaDescription, success: true };
+    return { text: metaDescription, success: true, imageUrl };
   }
 
   log("warn", "No meaningful content found", { url });
-  return { text: "", success: false };
+  return { text: "", success: false, imageUrl };
 }
-
 // --------------------
 // SUMMARY GENERATION
 // --------------------
@@ -336,15 +397,15 @@ async function scrapeSection(section: (typeof SECTIONS)[0]): Promise<Article[]> 
 async function upsertArticle(
   supabase: ReturnType<typeof createClient>,
   article: Article,
-  summary: string
+  summary: string,
+  imageUrl: string | null
 ): Promise<"inserted" | "duplicate" | "error"> {
-  const imageUrl = generateSmartImage(article.title, article.link, article.category);
 
   const insertData: Record<string, unknown> = {
     title: article.title.substring(0, 250),
     link: article.link.substring(0, 400),
     summary: summary.substring(0, 1500),
-    image: imageUrl.substring(0, 400),
+    image: imageUrl ? imageUrl.substring(0, 400) : null,
     source: "theshillongtimes.com",
     category: article.category,
     language: "en",
@@ -387,17 +448,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(500).json({ success: false, error: err.message });
   }
 
-  // TODO: enforce auth once CRON_SECRET is set up. For now this is a no-op
-  // so the endpoint works without extra config — anyone with the URL can
-  // trigger it in the meantime, so don't share the URL publicly yet.
-  if (env.CRON_SECRET) {
-    const authHeader = req.headers.authorization;
-    const providedSecret = authHeader?.replace("Bearer ", "") || (req.query.secret as string | undefined);
-    const isVercelCron = req.headers["x-vercel-cron"] === "1";
+  if (!env.CRON_SECRET) {
+    return res.status(500).json({ success: false, error: "CRON_SECRET is not configured" });
+  }
 
-    if (!isVercelCron && providedSecret !== env.CRON_SECRET) {
-      return res.status(401).json({ success: false, error: "Unauthorized" });
-    }
+  const authHeader = req.headers.authorization;
+  if (authHeader !== `Bearer ${env.CRON_SECRET}`) {
+    return res.status(401).json({ success: false, error: "Unauthorized" });
   }
 
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY);
@@ -425,7 +482,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     await mapWithConcurrency(uniqueArticles, CONCURRENCY, async (article) => {
       try {
-        const { text, success } = await extractArticleContent(article.link);
+        const { text, success, imageUrl } = await extractArticleContent(article.link);
 
         let summary: string;
         if (!success || text.length < 50) {
@@ -439,7 +496,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           summary = await generateSmartSummary(text, article.title, env.HF_TOKEN);
         }
 
-        const outcome = await upsertArticle(supabase, article, summary);
+        const outcome = await upsertArticle(supabase, article, summary, imageUrl);
         if (outcome === "inserted") inserted++;
         else if (outcome === "duplicate") duplicates++;
         else failed++;

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
+  <rect width="800" height="600" fill="#172b3a"/>
+  <rect x="70" y="75" width="660" height="450" rx="18" fill="#213e50"/>
+  <text x="400" y="270" text-anchor="middle" fill="#ffffff" font-family="Arial,sans-serif" font-size="66" font-weight="bold">QUICK NEWS</text>
+  <text x="400" y="330" text-anchor="middle" fill="#b9cbd5" font-family="Arial,sans-serif" font-size="25">MEGHALAYA</text>
+</svg>
