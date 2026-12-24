@@ -77,8 +77,9 @@ export default function ShillongTimesPage() {
   return (
     <main className="newspaper">
       <header className="topbar">
-        <a className="back-link" href="/">← KYLLANG</a>
-        <span className="edition">MEGHALAYA · NEWS ARCHIVE</span>
+        <a className="back-link" href="/" aria-label="KYLLANG home">
+          KYLLANG<span className="brand-dot">.</span>
+        </a>
       </header>
 
       <section className="masthead">
@@ -230,9 +231,11 @@ export default function ShillongTimesPage() {
       </section>
 
       <footer className="archive-footer">
-        <strong>KYLLANG.</strong>
-        <span>Stories that matter.</span>
-        <a href="/">Back to latest news ↑</a>
+        <a href="/" className="archive-home-button" aria-label="Return to home">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" />
+          </svg>
+        </a>
       </footer>
 
       <style>{`
@@ -1062,7 +1065,106 @@ export default function ShillongTimesPage() {
   }
 }
 
-      `}</style>
+
+        /* KYLLANG shared header and footer */
+        .newspaper {
+          height: 100vh;
+          height: 100dvh;
+          min-height: 0;
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+          padding-bottom: env(safe-area-inset-bottom);
+        }
+
+        .topbar {
+          width: 100%;
+          height: 60px;
+          min-height: 60px;
+          flex-shrink: 0;
+          justify-content: flex-start;
+        }
+
+        .back-link {
+          color: #292B32;
+          font-size: 23px;
+          font-weight: 900;
+          letter-spacing: -1.2px;
+        }
+
+        .brand-dot {
+          color: #B94E32;
+        }
+
+        .masthead {
+          width: 100%;
+          flex-shrink: 0;
+          padding-top: 25px;
+        }
+
+        .archive {
+          width: 100%;
+          flex: 1;
+          min-height: 0;
+          overflow-y: auto;
+          overscroll-behavior: contain;
+          scrollbar-width: thin;
+          padding-bottom: 28px;
+        }
+
+        .archive-footer {
+          width: 100%;
+          min-height: 58px;
+          flex-shrink: 0;
+          justify-content: center;
+          padding: 8px 0;
+        }
+
+        .archive-home-button {
+          width: 42px;
+          height: 42px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          border-radius: 50%;
+          color: #292B32;
+          text-decoration: none;
+        }
+
+        .archive-home-button svg {
+          width: 22px;
+          height: 22px;
+          fill: none;
+          stroke: currentColor;
+          stroke-width: 1.8;
+          stroke-linecap: round;
+          stroke-linejoin: round;
+        }
+
+        .archive-home-button:active {
+          background: #F1EAE0;
+        }
+
+        @media (max-width: 640px) {
+          .newspaper {
+            padding-left: 16px;
+            padding-right: 16px;
+          }
+
+          .topbar {
+            height: 56px;
+            min-height: 56px;
+          }
+
+          .masthead {
+            padding-top: 22px;
+          }
+
+          .archive {
+            padding-top: 22px;
+          }
+        }
+\n      `}</style>
     </main>
   );
 }
