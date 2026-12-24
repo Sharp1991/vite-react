@@ -540,6 +540,19 @@ async function upsertArticle(
   return "inserted";
 }
 
+function sectionPriority(section: string): number {
+  const priorities: Record<string, number> = {
+    meghalaya: 0,
+    regional: 1,
+    national: 2,
+    sports: 3,
+    editorial: 4,
+    homepage: 5,
+  };
+
+  return priorities[section] ?? 6;
+}
+
 // --------------------
 // API HANDLER
 // --------------------
