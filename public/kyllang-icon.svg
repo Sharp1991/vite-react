@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <circle cx="64" cy="64" r="62" fill="#78BDE8"/>
+
+  <!-- Rising sun behind the rock -->
+  <circle cx="64" cy="56" r="25" fill="#E99536"/>
+
+  <!-- Rounded rock formation -->
+  <path
+    d="M9 94
+       C20 89 29 65 42 50
+       C51 39 59 43 68 43
+       C81 43 91 49 100 64
+       C109 78 115 90 119 94
+       Z"
+    fill="#FFF9F0"
+  />
+
+  <!-- News lines across the rock -->
+  <g stroke="#203B3C" stroke-width="3.8" stroke-linecap="round">
+    <path d="M43 62 H85"/>
+    <path d="M34 73 H94"/>
+    <path d="M28 83 H73"/>
+  </g>
+
+  <!-- Orange base line -->
+  <path d="M13 97 H115"
+        stroke="#E99536"
+        stroke-width="3.5"
+        stroke-linecap="round"/>
+
+  <circle cx="64" cy="64" r="62"
+          fill="none" stroke="#78BDE8" stroke-width="1"/>
+</svg>

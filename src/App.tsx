@@ -82,7 +82,10 @@ export default function App() {
     <main className="app">
       <div className="page">
         <header className="header">
-          <div className="brand">KYLLANG<span>.</span></div>
+          <div className="brand">
+            <img src="/kyllang-icon.svg" alt="" aria-hidden="true" />
+            <span className="brand-name">KYLLANG<span>.</span></span>
+          </div>
 
           <div className="language-switch" aria-label="Select language">
             <button
@@ -874,8 +877,24 @@ a:focus-visible {
 }
 
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
   font-size: 20px;
   letter-spacing: -1.2px;
+}
+
+.brand img {
+  display: block;
+  width: 31px;
+  height: 31px;
+  flex: 0 0 31px;
+}
+
+.brand-name {
+  font-size: inherit;
+  font-weight: 900;
+  letter-spacing: inherit;
 }
 
 .language-switch {
