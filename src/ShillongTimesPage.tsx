@@ -1161,25 +1161,48 @@ export default function ShillongTimesPage() {
 
 
         /* Match publisher header and footer to homepage */
+        .newspaper,
+        .newspaper * {
+          box-sizing: border-box;
+        }
+
         .topbar {
+          display: flex;
+          flex: 0 0 43px !important;
+          width: 100%;
           height: 43px !important;
           min-height: 43px !important;
-          flex: 0 0 43px !important;
-          padding-top: 2px;
-          padding-bottom: 5px;
+          margin: 0;
+          padding: 0 3px 5px;
+          border: 0;
+          background: transparent;
+          backdrop-filter: none;
+        }
+
+        .back-link {
+          font-size: 20px;
+          letter-spacing: -1.2px;
+          font-weight: 900;
         }
 
         .archive-footer {
           min-height: 0;
           flex: 0 0 auto;
-          margin-top: 0;
-          padding: 0;
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          margin: 5px 0 0;
+          padding: 2px 0 0;
         }
 
         .archive-home-button {
           width: 34px;
           height: 30px;
+          padding: 5px;
+          border: 0;
           border-radius: 9px;
+          background: transparent;
+          color: #B94E32;
         }
 
         .archive-home-button svg {
@@ -1187,11 +1210,9 @@ export default function ShillongTimesPage() {
           height: 19px;
         }
 
-        @media (max-height: 680px) {
-          .topbar {
-            height: 38px;
-            min-height: 38px;
-            flex-basis: 38px;
+        @media (max-height: 740px) {
+          .archive-footer {
+            margin-top: 2px;
           }
         }
 
