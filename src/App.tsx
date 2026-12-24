@@ -90,35 +90,35 @@ export default function App() {
               onClick={() => changeLanguage("en")}
               aria-pressed={selectedLanguage === "en"}
             >
-              EN
+              English
             </button>
             <button
               className={selectedLanguage === "kha" ? "active" : ""}
               onClick={() => changeLanguage("kha")}
               aria-pressed={selectedLanguage === "kha"}
             >
-              KH
+              Khasi
             </button>
           </div>
         </header>
 
         <section className="publisher-navigation">
           <div className="publisher-heading">
-            <strong>Browse publishers</strong>
-            <a href="/the-shillong-times">VIEW ALL →</a>
+            <strong>EXPLORE YOUR FAVOURITE NEWSPAPER</strong>
           </div>
 
           <div className="publisher-list">
-            <span className="publisher-chip current">All news</span>
-            <a className="publisher-chip" href="/the-shillong-times">
+            <a className="publisher-chip current" href="/the-shillong-times">
               Shillong Times
             </a>
-            <span className="publisher-chip upcoming">Mawphor</span>
+            <span className="publisher-chip upcoming" aria-disabled="true">
+              Mawphor
+            </span>
           </div>
         </section>
 
         <div className="section-label">
-          {selectedLanguage === "en" ? "LATEST STORIES" : "KI KHUBOR BA THYMMA"}
+          {selectedLanguage === "en" ? "LATEST STORIES" : "KI KHUBOR BA MAN KA SNGI"}
         </div>
 
         {loading ? (
@@ -188,7 +188,19 @@ export default function App() {
         )}
 
         <footer className="footer">
-          KYLLANG · STORIES THAT MATTER
+          <button
+            type="button"
+            className="home-button"
+            aria-label="Return to latest news"
+            onClick={() => {
+              setIndex(0);
+              setDirection("right");
+            }}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" />
+            </svg>
+          </button>
         </footer>
       </div>
 
@@ -826,6 +838,431 @@ a:focus-visible {
     animation-duration: .01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+
+
+/* KYLLANG compact mobile swipe layout */
+.app {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top) 12px env(safe-area-inset-bottom);
+  background: var(--ky-cream);
+}
+
+.page {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  flex: 0 0 43px;
+  height: 43px;
+  min-height: 43px;
+  margin: 0;
+  padding: 0 3px 5px;
+  border: 0;
+  background: transparent;
+  backdrop-filter: none;
+}
+
+.brand {
+  font-size: 20px;
+  letter-spacing: -1.2px;
+}
+
+.language-switch {
+  padding: 2px;
+  gap: 1px;
+  border-radius: 8px;
+}
+
+.language-switch button {
+  padding: 5px 9px;
+  border-radius: 6px;
+  font-size: 10px;
+}
+
+.publisher-navigation {
+  flex: 0 0 auto;
+  margin: 0 0 10px;
+  padding: 0 3px 9px;
+  border-bottom: 1px solid var(--ky-line);
+  background: transparent;
+}
+
+.publisher-heading {
+  margin: 0 0 7px;
+}
+
+.publisher-heading strong {
+  color: var(--ky-muted);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .075em;
+}
+
+.publisher-list {
+  gap: 7px;
+}
+
+.publisher-chip {
+  padding: 6px 11px;
+  font-size: 10px;
+  line-height: 1.2;
+}
+
+.publisher-chip.upcoming {
+  opacity: .55;
+}
+
+.section-label {
+  flex: 0 0 auto;
+  margin: 0 2px 7px;
+  font-size: 9px;
+  letter-spacing: .1em;
+}
+
+.news-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+}
+
+.card-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.image-container {
+  flex: 0 1 38%;
+  min-height: 100px;
+  max-height: 270px;
+  aspect-ratio: auto;
+}
+
+.metadata {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 8px 12px;
+  font-size: 10px;
+}
+
+.article-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 12px 14px;
+  overflow: hidden;
+}
+
+.category {
+  flex: 0 0 auto;
+  margin-bottom: 6px;
+  font-size: 9px;
+}
+
+.headline {
+  flex: 0 0 auto;
+  min-height: 0;
+  margin: 0 0 8px;
+  font-size: clamp(19px, 5.2vw, 26px);
+  line-height: 1.16;
+  -webkit-line-clamp: 3;
+}
+
+.summary {
+  flex: 1 1 auto;
+  min-height: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-line-clamp: 4;
+}
+
+.article-link {
+  flex: 0 0 auto;
+  margin-top: 10px;
+  font-size: 12px;
+}
+
+.navigation {
+  flex: 0 0 auto;
+  margin-top: 8px;
+  padding: 2px 3px;
+  border: 0;
+  background: transparent;
+  font-size: 9px;
+}
+
+.footer {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 5px 0 0;
+  padding: 2px 0 0;
+}
+
+.home-button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 30px;
+  padding: 5px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ky-rust);
+  cursor: pointer;
+}
+
+.home-button svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.message {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+@media (max-height: 740px) {
+  .publisher-navigation {
+    margin-bottom: 7px;
+    padding-bottom: 7px;
+  }
+
+  .section-label {
+    margin-bottom: 5px;
+  }
+
+  .image-container {
+    flex-basis: 34%;
+    min-height: 85px;
+  }
+
+  .article-content {
+    padding: 9px 12px 10px;
+  }
+
+  .headline {
+    font-size: clamp(18px, 4.8vw, 23px);
+    margin-bottom: 6px;
+  }
+
+  .summary {
+    font-size: 12px;
+    line-height: 1.38;
+    -webkit-line-clamp: 3;
+  }
+
+  .article-link {
+    margin-top: 7px;
+  }
+
+  .navigation {
+    margin-top: 5px;
+  }
+
+  .footer {
+    margin-top: 2px;
+  }
+}
+
+@media (min-width: 700px) {
+  .app {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
+  .image-container {
+    flex-basis: 42%;
+  }
+}
+
+
+/* Fixed navigation layout */
+.app {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.page {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.header,
+.publisher-navigation {
+  flex: 0 0 auto;
+}
+
+.news-card,
+.message {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.footer {
+  flex: 0 0 auto;
+  margin-top: auto;
+  padding-bottom: 2px;
+  background: var(--ky-cream);
+}
+
+.language-switch button {
+  min-width: 58px;
+  padding: 7px 10px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+@media (max-width: 380px) {
+  .language-switch button {
+    min-width: 53px;
+    padding: 6px 8px;
+    font-size: 10px;
+  }
+}
+
+
+/* Prevent any vertical page scrolling */
+html, body, #root {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  overscroll-behavior: none;
+}
+
+.app {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  max-height: 100dvh;
+  overflow: hidden;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.page {
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  gap: 0;
+}
+
+.header {
+  flex-shrink: 0;
+  margin: 0;
+  padding-top: 2px;
+  padding-bottom: 5px;
+}
+
+.publisher-navigation {
+  flex-shrink: 0;
+  margin-top: 0;
+  margin-bottom: 6px;
+  padding-top: 0;
+  padding-bottom: 6px;
+}
+
+.section-label {
+  flex-shrink: 0;
+  margin-top: 0;
+  margin-bottom: 5px;
+}
+
+.news-card {
+  flex: 1 1 0;
+  min-height: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.card-content {
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.image-container {
+  flex: 0 1 34%;
+  min-height: 75px;
+  max-height: 30dvh;
+}
+
+.article-content {
+  min-height: 0;
+  overflow: hidden;
+  padding: 8px 12px;
+}
+
+.headline {
+  font-size: clamp(17px, 4.5vw, 22px);
+  line-height: 1.15;
+  -webkit-line-clamp: 3;
+}
+
+.summary {
+  font-size: 12px;
+  line-height: 1.35;
+  -webkit-line-clamp: 3;
+}
+
+.navigation {
+  flex-shrink: 0;
+  margin-top: 4px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+.footer {
+  flex-shrink: 0;
+  margin-top: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.message {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (max-height: 680px) {
+  .header { height: 38px; min-height: 38px; }
+  .publisher-navigation { margin-bottom: 4px; padding-bottom: 4px; }
+  .section-label { margin-bottom: 3px; }
+  .image-container { flex-basis: 29%; min-height: 65px; }
+  .article-content { padding: 6px 10px; }
+  .summary { -webkit-line-clamp: 2; }
+  .navigation { margin-top: 2px; }
 }
 
       `}</style>
