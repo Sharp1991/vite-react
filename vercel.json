@@ -13,5 +13,11 @@
       "path": "/api/scrape-mawphor",
       "requestMethod": "GET"
     }
-  }
+  },
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
 }
