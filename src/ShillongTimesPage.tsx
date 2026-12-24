@@ -1,0 +1,579 @@
+import { useEffect, useMemo, useState } from "react";
+
+type Article = {
+  id: string;
+  title: string;
+  summary?: string | null;
+  image?: string | null;
+  link: string;
+  source: string;
+  published_at: string;
+  category?: string | null;
+};
+
+const fallbackImage = "/news-fallback.svg";
+
+function formatDate(value: string) {
+  if (!value) return "";
+  return new Date(value).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+export default function ShillongTimesPage() {
+  const [articles, setArticles] = useState<Article[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [category, setCategory] = useState("All");
+  const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    async function loadArticles() {
+      try {
+        const response = await fetch("/api/get-shillong-times");
+        if (!response.ok) throw new Error("Could not load articles");
+
+        const result = await response.json();
+        setArticles(Array.isArray(result.articles) ? result.articles : []);
+      } catch {
+        setError("Unable to load articles. Please try again.");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadArticles();
+  }, []);
+
+  const categories = useMemo(() => {
+    const values = articles
+      .map((article) => article.category?.trim())
+      .filter((value): value is string => Boolean(value));
+
+    return ["All", ...Array.from(new Set(values)).sort()];
+  }, [articles]);
+
+  const filteredArticles = useMemo(() => {
+    const term = search.trim().toLowerCase();
+
+    return articles.filter((article) => {
+      const matchesCategory =
+        category === "All" || article.category === category;
+
+      const matchesSearch =
+        !term ||
+        article.title.toLowerCase().includes(term) ||
+        (article.summary || "").toLowerCase().includes(term);
+
+      return matchesCategory && matchesSearch;
+    });
+  }, [articles, category, search]);
+
+  const featured = filteredArticles[0];
+  const remaining = filteredArticles.slice(1);
+
+  return (
+    <main className="newspaper">
+      <header className="topbar">
+        <a className="back-link" href="/">← KYLLANG</a>
+        <span className="edition">MEGHALAYA · NEWS ARCHIVE</span>
+      </header>
+
+      <section className="masthead">
+        <div className="masthead-kicker">THE NEWSPAPER COLLECTION</div>
+        <h1>The Shillong <span>Times</span></h1>
+        <p>News and stories from Meghalaya and beyond.</p>
+        <div className="masthead-bottom">
+          <span>INDEPENDENT NEWS ARCHIVE</span>
+          <span>{articles.length.toLocaleString("en-IN")} ARTICLES</span>
+        </div>
+      </section>
+
+      <section className="archive">
+        <div className="archive-heading">
+          <div>
+            <div className="eyebrow">EXPLORE THE ARCHIVE</div>
+            <h2>Latest stories</h2>
+          </div>
+          <div className="search-box">
+            <span>⌕</span>
+            <input
+              type="search"
+              placeholder="Search headlines..."
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              aria-label="Search headlines"
+            />
+          </div>
+        </div>
+
+        <nav className="categories" aria-label="Article categories">
+          {categories.map((item) => (
+            <button
+              key={item}
+              className={category === item ? "selected" : ""}
+              onClick={() => setCategory(item)}
+            >
+              {item}
+            </button>
+          ))}
+        </nav>
+
+        {loading ? (
+          <div className="status">Loading newspaper archive...</div>
+        ) : error ? (
+          <div className="status error">{error}</div>
+        ) : filteredArticles.length === 0 ? (
+          <div className="status">No articles found.</div>
+        ) : (
+          <>
+            <div className="results-line">
+              Showing {filteredArticles.length.toLocaleString("en-IN")} of{" "}
+              {articles.length.toLocaleString("en-IN")} articles
+            </div>
+
+            {featured && (
+              <article className="lead-story">
+                <a
+                  className="lead-image"
+                  href={featured.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <img
+                    src={featured.image || fallbackImage}
+                    alt=""
+                    onError={(event) => {
+                      event.currentTarget.src = fallbackImage;
+                    }}
+                  />
+                  <span className="image-label">LATEST STORY</span>
+                </a>
+
+                <div className="lead-content">
+                  <div className="article-meta">
+                    <span>{featured.category || "NEWS"}</span>
+                    <span>{formatDate(featured.published_at)}</span>
+                  </div>
+                  <h3>
+                    <a
+                      href={featured.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {featured.title}
+                    </a>
+                  </h3>
+                  {featured.summary && <p>{featured.summary}</p>}
+                  <a
+                    className="read-link"
+                    href={featured.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Read original story <span>↗</span>
+                  </a>
+                </div>
+              </article>
+            )}
+
+            {remaining.length > 0 && (
+              <div className="stories-grid">
+                {remaining.map((article) => (
+                  <article className="story-card" key={article.id}>
+                    <a
+                      className="story-image"
+                      href={article.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <img
+                        src={article.image || fallbackImage}
+                        alt=""
+                        loading="lazy"
+                        onError={(event) => {
+                          event.currentTarget.src = fallbackImage;
+                        }}
+                      />
+                    </a>
+                    <div className="story-body">
+                      <div className="article-meta">
+                        <span>{article.category || "NEWS"}</span>
+                        <span>{formatDate(article.published_at)}</span>
+                      </div>
+                      <h3>
+                        <a
+                          href={article.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {article.title}
+                        </a>
+                      </h3>
+                      <a
+                        className="card-read"
+                        href={article.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Read story ↗
+                      </a>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </section>
+
+      <footer className="archive-footer">
+        <strong>KYLLANG.</strong>
+        <span>Stories that matter.</span>
+        <a href="/">Back to latest news ↑</a>
+      </footer>
+
+      <style>{`
+        * { box-sizing: border-box; }
+
+        .newspaper {
+          min-height: 100vh;
+          background: #f7f6f2;
+          color: #242725;
+          font-family: Arial, Helvetica, sans-serif;
+          padding: 0 24px;
+        }
+
+        .topbar {
+          max-width: 1180px;
+          height: 54px;
+          margin: auto;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          border-bottom: 1px solid #e5e2da;
+        }
+
+        .back-link {
+          color: #394b43;
+          font-size: 12px;
+          font-weight: 800;
+          text-decoration: none;
+          letter-spacing: .5px;
+        }
+
+        .edition, .masthead-kicker, .masthead-bottom,
+        .eyebrow, .article-meta {
+          letter-spacing: 1.2px;
+          font-size: 10px;
+          font-weight: 800;
+        }
+
+        .edition { color: #777b73; }
+
+        .masthead {
+          max-width: 1180px;
+          margin: auto;
+          padding: 48px 0 27px;
+          text-align: center;
+          border-bottom: 3px double #c9c5b9;
+        }
+
+        .masthead-kicker { color: #9b7950; }
+
+        .masthead h1 {
+          margin: 13px 0 8px;
+          font-family: Georgia, "Times New Roman", serif;
+          font-size: clamp(38px, 6vw, 68px);
+          line-height: 1.05;
+          font-weight: 700;
+          letter-spacing: -2.5px;
+        }
+
+        .masthead h1 span { color: #9a6249; }
+
+        .masthead > p {
+          margin: 0;
+          color: #77786f;
+          font-family: Georgia, serif;
+          font-size: 16px;
+        }
+
+        .masthead-bottom {
+          display: flex;
+          justify-content: space-between;
+          margin-top: 32px;
+          color: #77786f;
+          font-size: 9px;
+        }
+
+        .archive {
+          max-width: 1180px;
+          margin: 0 auto;
+          padding: 38px 0 65px;
+        }
+
+        .archive-heading {
+          display: flex;
+          justify-content: space-between;
+          align-items: end;
+          gap: 20px;
+        }
+
+        .eyebrow { color: #9a6249; }
+
+        .archive-heading h2 {
+          margin: 7px 0 0;
+          font-family: Georgia, serif;
+          font-size: 32px;
+          font-weight: 700;
+        }
+
+        .search-box {
+          width: 270px;
+          height: 42px;
+          display: flex;
+          align-items: center;
+          gap: 9px;
+          padding: 0 13px;
+          background: white;
+          border: 1px solid #e5e2da;
+          border-radius: 5px;
+          color: #777;
+        }
+
+        .search-box span { font-size: 23px; }
+
+        .search-box input {
+          width: 100%;
+          border: 0;
+          outline: 0;
+          background: transparent;
+          color: #292b28;
+          font-size: 13px;
+        }
+
+        .categories {
+          display: flex;
+          gap: 8px;
+          overflow-x: auto;
+          padding: 22px 0;
+          border-bottom: 1px solid #e5e2da;
+          scrollbar-width: none;
+        }
+
+        .categories::-webkit-scrollbar { display: none; }
+
+        .categories button {
+          flex: 0 0 auto;
+          border: 1px solid #dedbd2;
+          border-radius: 30px;
+          padding: 9px 16px;
+          background: transparent;
+          color: #555b54;
+          font-size: 12px;
+          font-weight: 700;
+          cursor: pointer;
+        }
+
+        .categories button.selected {
+          background: #34483e;
+          border-color: #34483e;
+          color: white;
+        }
+
+        .results-line {
+          padding: 17px 0;
+          color: #85857c;
+          font-size: 11px;
+        }
+
+        .lead-story {
+          display: grid;
+          grid-template-columns: 1.25fr 1fr;
+          background: white;
+          border: 1px solid #e8e5dc;
+          margin-bottom: 30px;
+        }
+
+        .lead-image, .story-image {
+          position: relative;
+          display: block;
+          overflow: hidden;
+          background: #e8e5dc;
+        }
+
+        .lead-image { min-height: 330px; }
+
+        .lead-image img, .story-image img {
+          width: 100%;
+          height: 100%;
+          display: block;
+          object-fit: cover;
+          transition: transform .35s ease;
+        }
+
+        .lead-image:hover img, .story-image:hover img {
+          transform: scale(1.035);
+        }
+
+        .image-label {
+          position: absolute;
+          left: 16px;
+          bottom: 16px;
+          padding: 7px 10px;
+          background: #34483e;
+          color: white;
+          font-size: 9px;
+          font-weight: 800;
+          letter-spacing: 1px;
+        }
+
+        .lead-content {
+          padding: clamp(22px, 4vw, 42px);
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          align-items: flex-start;
+        }
+
+        .article-meta {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 12px;
+          color: #89877d;
+          font-size: 9px;
+        }
+
+        .article-meta span:first-child { color: #9a6249; }
+
+        .lead-content h3 {
+          margin: 17px 0 12px;
+          font-family: Georgia, serif;
+          font-size: clamp(23px, 3vw, 34px);
+          line-height: 1.22;
+        }
+
+        .lead-content h3 a, .story-card h3 a {
+          color: inherit;
+          text-decoration: none;
+        }
+
+        .lead-content h3 a:hover, .story-card h3 a:hover {
+          color: #9a6249;
+        }
+
+        .lead-content p {
+          margin: 0;
+          color: #72736c;
+          font-family: Georgia, serif;
+          font-size: 14px;
+          line-height: 1.7;
+        }
+
+        .read-link, .card-read {
+          margin-top: 22px;
+          color: #34483e;
+          text-decoration: none;
+          font-size: 11px;
+          font-weight: 800;
+        }
+
+        .read-link span { margin-left: 5px; }
+
+        .stories-grid {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 22px;
+        }
+
+        .story-card {
+          min-width: 0;
+          background: white;
+          border: 1px solid #e8e5dc;
+        }
+
+        .story-image { aspect-ratio: 16 / 9; }
+
+        .story-body { padding: 18px; }
+
+        .story-card h3 {
+          margin: 12px 0 0;
+          font-family: Georgia, serif;
+          font-size: 19px;
+          line-height: 1.35;
+          font-weight: 700;
+        }
+
+        .card-read {
+          display: inline-block;
+          margin-top: 17px;
+          font-size: 10px;
+        }
+
+        .status {
+          padding: 70px 20px;
+          text-align: center;
+          color: #77786f;
+          background: white;
+          border: 1px solid #e8e5dc;
+        }
+
+        .status.error { color: #a34336; }
+
+        .archive-footer {
+          max-width: 1180px;
+          min-height: 75px;
+          margin: auto;
+          border-top: 1px solid #dedbd2;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          color: #85857c;
+          font-size: 11px;
+        }
+
+        .archive-footer strong {
+          color: #34483e;
+          letter-spacing: 1px;
+        }
+
+        .archive-footer a {
+          color: #34483e;
+          text-decoration: none;
+          font-weight: 700;
+        }
+
+        @media (max-width: 760px) {
+          .newspaper { padding: 0 15px; }
+          .masthead { padding-top: 38px; }
+          .masthead h1 { letter-spacing: -1.5px; }
+          .archive-heading { align-items: stretch; flex-direction: column; }
+          .search-box { width: 100%; }
+          .lead-story { grid-template-columns: 1fr; }
+          .lead-image { min-height: 0; aspect-ratio: 16 / 9; }
+          .stories-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+          .story-body { padding: 13px; }
+          .story-card h3 { font-size: 16px; }
+        }
+
+        @media (max-width: 460px) {
+          .edition { font-size: 8px; }
+          .masthead-bottom { font-size: 8px; }
+          .archive-heading h2 { font-size: 28px; }
+          .stories-grid { grid-template-columns: 1fr; }
+          .story-card { display: grid; grid-template-columns: 112px 1fr; }
+          .story-image { aspect-ratio: 1 / 1; }
+          .story-body { padding: 12px; }
+          .story-card h3 { font-size: 15px; line-height: 1.3; }
+          .story-card .article-meta { gap: 6px; font-size: 8px; }
+          .card-read { margin-top: 11px; }
+          .archive-footer { flex-wrap: wrap; padding: 18px 0; }
+        }
+      `}</style>
+    </main>
+  );
+}

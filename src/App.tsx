@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import ShillongTimesPage from "./ShillongTimesPage";
 
 type NewsItem = {
   id: string;
@@ -13,6 +14,7 @@ type NewsItem = {
 };
 
 export default function App() {
+  if (window.location.pathname === "/the-shillong-times") return <ShillongTimesPage />;
   const [newsList, setNewsList] = useState<NewsItem[]>([]);
   const [index, setIndex] = useState(0);
   const [startX, setStartX] = useState(0);
@@ -99,6 +101,21 @@ export default function App() {
             </button>
           </div>
         </header>
+
+        <section className="publisher-navigation">
+          <div className="publisher-heading">
+            <strong>Browse publishers</strong>
+            <a href="/the-shillong-times">VIEW ALL →</a>
+          </div>
+
+          <div className="publisher-list">
+            <span className="publisher-chip current">All news</span>
+            <a className="publisher-chip" href="/the-shillong-times">
+              Shillong Times
+            </a>
+            <span className="publisher-chip upcoming">Mawphor</span>
+          </div>
+        </section>
 
         <div className="section-label">
           {selectedLanguage === "en" ? "LATEST STORIES" : "KI KHUBOR BA THYMMA"}
@@ -244,6 +261,64 @@ export default function App() {
         .language-switch button.active {
           background: #f5f5f4;
           color: #172832;
+        }
+
+        .publisher-navigation {
+          margin: 0 0 25px;
+          padding: 0 0 19px;
+          border-bottom: 1px solid rgba(255,255,255,0.12);
+        }
+
+        .publisher-heading {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 13px;
+        }
+
+        .publisher-heading strong {
+          font-size: 14px;
+          font-weight: 800;
+        }
+
+        .publisher-heading a {
+          color: #e5a84b;
+          font-size: 10px;
+          font-weight: 800;
+          letter-spacing: 1px;
+          text-decoration: none;
+        }
+
+        .publisher-list {
+          display: flex;
+          gap: 8px;
+          overflow-x: auto;
+          scrollbar-width: none;
+        }
+
+        .publisher-list::-webkit-scrollbar { display: none; }
+
+        .publisher-chip {
+          flex: 0 0 auto;
+          display: inline-block;
+          padding: 9px 14px;
+          border: 1px solid rgba(255,255,255,0.16);
+          border-radius: 20px;
+          color: #c4d0d3;
+          background: rgba(255,255,255,0.04);
+          font-size: 11px;
+          font-weight: 700;
+          text-decoration: none;
+        }
+
+        .publisher-chip.current {
+          background: #e5a84b;
+          border-color: #e5a84b;
+          color: #172832;
+        }
+
+        .publisher-chip.upcoming {
+          opacity: 0.55;
         }
 
         .section-label {
