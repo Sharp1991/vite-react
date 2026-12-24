@@ -1173,7 +1173,7 @@ export default function ShillongTimesPage() {
           height: 43px !important;
           min-height: 43px !important;
           margin: 0;
-          padding: 0 3px 5px;
+          padding: 2px 3px 5px;
           border: 0;
           background: transparent;
           backdrop-filter: none;
