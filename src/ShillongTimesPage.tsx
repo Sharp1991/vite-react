@@ -70,11 +70,8 @@ export default function ShillongTimesPage() {
       </header>
 
       <section className="masthead">
-        <div className="masthead-kicker">THE NEWSPAPER COLLECTION</div>
         <h1>The Shillong <span>Times</span></h1>
-        <p>News and stories from Meghalaya and beyond.</p>
         <div className="masthead-bottom">
-          <span>INDEPENDENT NEWS ARCHIVE</span>
           <span>{articles.length.toLocaleString("en-IN")} ARTICLES</span>
         </div>
 
@@ -1113,7 +1110,56 @@ export default function ShillongTimesPage() {
           flex: 0 0 auto;
           white-space: nowrap;
         }
-\n      `}</style>
+\n
+        /* Compact publisher masthead */
+        .masthead {
+          padding: 10px 0 12px;
+          text-align: left;
+          border-bottom: 1px solid #E9E3DA;
+        }
+
+        .masthead h1 {
+          margin: 0 0 8px;
+          font-size: clamp(27px, 6vw, 36px);
+          line-height: 1.1;
+          letter-spacing: -1.2px;
+        }
+
+        .masthead-bottom {
+          margin-top: 0;
+          justify-content: flex-end;
+          font-size: 9px;
+        }
+
+        .masthead .categories {
+          padding-top: 10px;
+        }
+
+        .archive {
+          padding-top: 16px;
+        }
+
+        .archive-heading h2 {
+          margin-top: 3px;
+          font-size: 23px;
+        }
+
+        @media (max-width: 640px) {
+          .masthead {
+            padding-top: 8px;
+            padding-bottom: 10px;
+          }
+
+          .masthead h1 {
+            font-size: 29px;
+          }
+
+          .archive {
+            padding-top: 15px;
+          }
+        }
+
+      `}</style>
     </main>
   );
 }
