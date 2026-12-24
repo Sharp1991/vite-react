@@ -495,22 +495,20 @@ async function scrapeSection(section: (typeof SECTIONS)[0]): Promise<Article[]> 
 async function upsertArticle(
   supabase: ReturnType<typeof createClient>,
   article: Article,
-  summary: string,
   imageUrl: string | null
 ): Promise<"inserted" | "duplicate" | "error"> {
-
   const insertData: Record<string, unknown> = {
     title: article.title.substring(0, 250),
     link: article.link.substring(0, 400),
-    summary: summary.substring(0, 1500),
+    summary: "",
     image: imageUrl ? imageUrl.substring(0, 400) : null,
     source: "theshillongtimes.com",
     category: article.category,
     language: "en",
     published_at: article.publishedAt!,
+    is_featured: false,
   };
 
-  // Requires a UNIQUE constraint on the `link` column in Supabase.
   const { error, count } = await supabase
     .from("news")
     .upsert(insertData, { onConflict: "link", ignoreDuplicates: true, count: "exact" });
@@ -520,7 +518,6 @@ async function upsertArticle(
     return "error";
   }
 
-  // Correct the category of an existing story without replacing its summary or image.
   if (!count || count === 0) {
     const { error: updateError } = await supabase
       .from("news")
@@ -538,6 +535,30 @@ async function upsertArticle(
   }
 
   return "inserted";
+}
+
+async function featureArticle(
+  supabase: ReturnType<typeof createClient>,
+  article: Article,
+  summary: string
+): Promise<boolean> {
+  const { error } = await supabase
+    .from("news")
+    .update({
+      summary: summary.substring(0, 1500),
+      is_featured: true,
+    })
+    .eq("link", article.link.substring(0, 400));
+
+  if (error) {
+    log("error", "Could not feature article", {
+      link: article.link,
+      error: error.message,
+    });
+    return false;
+  }
+
+  return true;
 }
 
 function sectionPriority(section: string): number {
@@ -645,13 +666,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       selected: selected.length,
     });
 
-    if (selected.length === 0) {
+    if (evaluated.length === 0) {
       return res.json({
         success: true,
         message: "No sufficiently relevant articles found",
         total_articles_found: candidates.length,
         total_relevant_articles: 0,
         inserted: 0,
+        duplicates: 0,
+        failed: 0,
       });
     }
 
@@ -659,23 +682,58 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     let duplicates = 0;
     let failed = 0;
 
-    // Generate summaries only for the selected articles.
-    await mapWithConcurrency(selected, CONCURRENCY, async (item) => {
-      try {
-        const summary = await generateSmartSummary(item.text, item.article.title, env.HF_TOKEN);
+    // First save every eligible article without generating summaries.
+    const persistenceResults = await mapWithConcurrency(
+      evaluated,
+      CONCURRENCY,
+      async (item) => {
+        try {
+          return {
+            link: item.article.link,
+            outcome: await upsertArticle(supabase, item.article, item.imageUrl),
+          };
+        } catch (err: any) {
+          log("error", "Article database save failed", {
+            link: item.article.link,
+            error: err.message,
+          });
+          return { link: item.article.link, outcome: "error" as const };
+        }
+      }
+    );
 
-        const outcome = await upsertArticle(
-          supabase,
-          item.article,
-          summary,
-          item.imageUrl
+    const persistenceByLink = new Map(
+      persistenceResults.map((result) => [result.link, result.outcome])
+    );
+
+    for (const result of persistenceResults) {
+      if (result.outcome === "inserted") inserted++;
+      else if (result.outcome === "duplicate") duplicates++;
+      else failed++;
+    }
+
+    // Only successfully saved or previously existing selected articles reach AI.
+    const selectedForSummary = selected.filter((item) => {
+      return persistenceByLink.get(item.article.link) !== "error";
+    });
+
+    await mapWithConcurrency(selectedForSummary, CONCURRENCY, async (item) => {
+      try {
+        const summary = await generateSmartSummary(
+          item.text,
+          item.article.title,
+          env.HF_TOKEN
         );
 
-        if (outcome === "inserted") inserted++;
-        else if (outcome === "duplicate") duplicates++;
-        else failed++;
+        const featured = await featureArticle(
+          supabase,
+          item.article,
+          summary
+        );
+
+        if (!featured) failed++;
       } catch (err: any) {
-        log("error", "Article processing failed", {
+        log("error", "Article summarization failed", {
           link: item.article.link,
           error: err.message,
         });
@@ -701,7 +759,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       inserted,
       duplicates,
       failed,
-      success_rate: `${Math.round((inserted / selected.length) * 100)}%`,
+      success_rate: `${Math.round(((inserted + duplicates) / evaluated.length) * 100)}%`,
     });
   } catch (err: any) {
     log("error", "Scraper crashed", { error: err.message });
