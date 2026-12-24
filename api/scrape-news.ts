@@ -6,7 +6,7 @@ import * as cheerio from "cheerio";
 // CONFIGURATION
 // --------------------
 const SOURCE_URL = "https://theshillongtimes.com";
-const MAX_ARTICLES_PER_SECTION = 10;
+const MAX_ARTICLES_PER_SECTION = 25;
 const MAX_TOTAL_ARTICLES = 40;
 const MAX_ARTICLE_AGE_HOURS = 12;
 const CONCURRENCY = 4; // how many articles to process in parallel
