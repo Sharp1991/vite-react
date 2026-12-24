@@ -1162,9 +1162,9 @@ export default function ShillongTimesPage() {
 
         /* Match publisher header and footer to homepage */
         .topbar {
-          height: 43px;
-          min-height: 43px;
-          flex: 0 0 43px;
+          height: 43px !important;
+          min-height: 43px !important;
+          flex: 0 0 43px !important;
           padding-top: 2px;
           padding-bottom: 5px;
         }
