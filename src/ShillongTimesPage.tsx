@@ -71,8 +71,6 @@ export default function ShillongTimesPage() {
     });
   }, [articles, category, search]);
 
-  const featured = filteredArticles[0];
-  const remaining = filteredArticles.slice(1);
 
   return (
     <main className="newspaper">
@@ -135,97 +133,50 @@ export default function ShillongTimesPage() {
               {articles.length.toLocaleString("en-IN")} articles
             </div>
 
-            {featured && (
-              <article className="lead-story">
-                <a
-                  className="lead-image"
-                  href={featured.link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <img
-                    src={featured.image || fallbackImage}
-                    alt=""
-                    onError={(event) => {
-                      event.currentTarget.src = fallbackImage;
-                    }}
-                  />
-                  <span className="image-label">LATEST STORY</span>
-                </a>
-
-                <div className="lead-content">
-                  <div className="article-meta">
-                    <span>{featured.category || "NEWS"}</span>
-                    <span>{formatDate(featured.published_at)}</span>
-                  </div>
-                  <h3>
-                    <a
-                      href={featured.link}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {featured.title}
-                    </a>
-                  </h3>
-                  {featured.summary && <p>{featured.summary}</p>}
+            <div className="stories-grid">
+              {filteredArticles.map((article) => (
+                <article className="story-card" key={article.id}>
                   <a
-                    className="read-link"
-                    href={featured.link}
+                    className="story-image"
+                    href={article.link}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    Read original story <span>↗</span>
+                    <img
+                      src={article.image || fallbackImage}
+                      alt=""
+                      loading="lazy"
+                      onError={(event) => {
+                        event.currentTarget.src = fallbackImage;
+                      }}
+                    />
                   </a>
-                </div>
-              </article>
-            )}
-
-            {remaining.length > 0 && (
-              <div className="stories-grid">
-                {remaining.map((article) => (
-                  <article className="story-card" key={article.id}>
-                    <a
-                      className="story-image"
-                      href={article.link}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <img
-                        src={article.image || fallbackImage}
-                        alt=""
-                        loading="lazy"
-                        onError={(event) => {
-                          event.currentTarget.src = fallbackImage;
-                        }}
-                      />
-                    </a>
-                    <div className="story-body">
-                      <div className="article-meta">
-                        <span>{article.category || "NEWS"}</span>
-                        <span>{formatDate(article.published_at)}</span>
-                      </div>
-                      <h3>
-                        <a
-                          href={article.link}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {article.title}
-                        </a>
-                      </h3>
+                  <div className="story-body">
+                    <div className="article-meta">
+                      <span>{article.category || "NEWS"}</span>
+                      <span>{formatDate(article.published_at)}</span>
+                    </div>
+                    <h3>
                       <a
-                        className="card-read"
                         href={article.link}
                         target="_blank"
                         rel="noopener noreferrer"
                       >
-                        Read story ↗
+                        {article.title}
                       </a>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
+                    </h3>
+                    <a
+                      className="card-read"
+                      href={article.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Read story ↗
+                    </a>
+                  </div>
+                </article>
+              ))}
+            </div>
           </>
         )}
       </section>
