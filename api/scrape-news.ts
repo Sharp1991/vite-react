@@ -7,7 +7,8 @@ import * as cheerio from "cheerio";
 // --------------------
 const SOURCE_URL = "https://theshillongtimes.com";
 const MAX_ARTICLES_PER_SECTION = 10;
-const MAX_TOTAL_ARTICLES = 25;
+const MAX_TOTAL_ARTICLES = 40;
+const MAX_ARTICLE_AGE_HOURS = 12;
 const CONCURRENCY = 4; // how many articles to process in parallel
 const MAX_RETRIES = 2; // per network call
 
@@ -40,12 +41,12 @@ function getEnv() {
 // SECTIONS TO SCRAPE
 // --------------------
 const SECTIONS = [
-  { name: "homepage", url: "https://theshillongtimes.com", category: "General" },
   { name: "meghalaya", url: "https://theshillongtimes.com/meghalaya-news/", category: "Meghalaya" },
+  { name: "regional", url: "https://theshillongtimes.com/regional-news/", category: "Regional" },
   { name: "national", url: "https://theshillongtimes.com/national-news/", category: "National" },
   { name: "sports", url: "https://theshillongtimes.com/sports/", category: "Sports" },
-  { name: "regional", url: "https://theshillongtimes.com/regional-news/", category: "Regional" },
   { name: "editorial", url: "https://theshillongtimes.com/editorial/", category: "Editorial" },
+  { name: "homepage", url: "https://theshillongtimes.com", category: "General" },
 ];
 
 type Article = {
@@ -53,7 +54,24 @@ type Article = {
   link: string;
   category: string;
   section: string;
+  publishedAt?: string;
 };
+
+function isRelevantNews(title: string, text: string): boolean {
+  const headline = title.toLowerCase().replace(/\s+/g, " ").trim();
+  const content = text.toLowerCase();
+
+  const nonNewsHeadline =
+    /\b(merry christmas|happy christmas|happy new year|season'?s greetings|christmas decorations?|festive decorations?|decorative lights|christmas display|festival decorations?|greeting message|special offers?|promotional offer)\b/i;
+
+  if (nonNewsHeadline.test(headline)) return false;
+
+  if (/\b(sponsored content|advertisement|paid promotion)\b/i.test(content)) {
+    return false;
+  }
+
+  return text.trim().length >= 160;
+}
 
 // --------------------
 // SIMPLE STRUCTURED LOGGER
@@ -134,12 +152,75 @@ function isJunkParagraph(p: string, minLength: number): boolean {
 
 async function extractArticleContent(
   url: string
-): Promise<{ text: string; success: boolean; imageUrl: string | null }> {
+): Promise<{
+  text: string;
+  success: boolean;
+  imageUrl: string | null;
+  publishedAt: string | null;
+}> {
   const response = await fetchWithRetry(url, 20000);
-  if (!response) return { text: "", success: false, imageUrl: null };
+  if (!response) return { text: "", success: false, imageUrl: null, publishedAt: null };
 
   const html = await response.text();
   const $ = cheerio.load(html);
+
+  const dateCandidates: string[] = [
+    $('meta[property="article:published_time"]').attr("content") || "",
+    $('meta[property="og:article:published_time"]').attr("content") || "",
+    $('meta[name="pubdate"]').attr("content") || "",
+    $('meta[name="publish-date"]').attr("content") || "",
+    $('meta[itemprop="datePublished"]').attr("content") || "",
+  ];
+
+  // Also check structured article metadata.
+  $('script[type="application/ld+json"]').each((_, element) => {
+    try {
+      const data = JSON.parse($(element).html() || "");
+
+      function collectDates(value: any) {
+        if (!value || typeof value !== "object") return;
+
+        if (typeof value.datePublished === "string") {
+          dateCandidates.push(value.datePublished);
+        }
+
+        if (Array.isArray(value)) {
+          value.forEach(collectDates);
+        } else {
+          Object.values(value).forEach(collectDates);
+        }
+      }
+
+      collectDates(data);
+    } catch {
+      // Ignore malformed structured metadata.
+    }
+  });
+
+  // Use the page's time element only when structured publication dates are unavailable.
+  dateCandidates.push($('time[datetime]').first().attr("datetime") || "");
+
+  const publishedDate = dateCandidates
+    .map(value => new Date(value))
+    .find(date => !Number.isNaN(date.getTime()));
+
+  if (!publishedDate) {
+    log("info", "Skipping article without publication date", { url });
+    return { text: "", success: false, imageUrl: null, publishedAt: null };
+  }
+
+  const publishedAt = publishedDate.toISOString();
+  const ageMs = Date.now() - publishedDate.getTime();
+  const maxAgeMs = MAX_ARTICLE_AGE_HOURS * 60 * 60 * 1000;
+
+  if (ageMs > maxAgeMs || ageMs < -5 * 60 * 1000) {
+    log("info", "Skipping article outside recency window", {
+      url,
+      publishedAt,
+      ageHours: Math.round(ageMs / 3600000),
+    });
+    return { text: "", success: false, imageUrl: null, publishedAt };
+  }
 
   function validImageUrl(raw: string | undefined): string | null {
     if (!raw) return null;
@@ -275,7 +356,7 @@ async function extractArticleContent(
   }
 
   if (bestLength >= 100) {
-    return { text: bestText, success: true, imageUrl };
+    return { text: bestText, success: true, imageUrl, publishedAt };
   }
 
   const allParagraphs = $("p")
@@ -286,7 +367,7 @@ async function extractArticleContent(
   if (allParagraphs.length >= 2) {
     const combined = allParagraphs.join(" ");
     if (combined.length >= 80) {
-      return { text: combined, success: true, imageUrl };
+      return { text: combined, success: true, imageUrl, publishedAt };
     }
   }
 
@@ -295,11 +376,11 @@ async function extractArticleContent(
     $('meta[name="description"]').attr("content");
 
   if (metaDescription && metaDescription.length > 50) {
-    return { text: metaDescription, success: true, imageUrl };
+    return { text: metaDescription, success: true, imageUrl, publishedAt };
   }
 
   log("warn", "No meaningful content found", { url });
-  return { text: "", success: false, imageUrl };
+  return { text: "", success: false, imageUrl, publishedAt };
 }
 // --------------------
 // SUMMARY GENERATION
@@ -426,15 +507,8 @@ async function upsertArticle(
     source: "theshillongtimes.com",
     category: article.category,
     language: "en",
-    published_at: new Date().toISOString(),
+    published_at: article.publishedAt!,
   };
-
-  const dateMatch = article.link.match(/\/(\d{4})\/(\d{2})\/(\d{2})\//);
-  if (dateMatch) {
-    const [, year, month, day] = dateMatch;
-    // Treat as IST midnight since the source is an Indian publication
-    insertData.published_at = new Date(`${year}-${month}-${day}T00:00:00+05:30`).toISOString();
-  }
 
   // Requires a UNIQUE constraint on the `link` column in Supabase.
   const { error, count } = await supabase
@@ -446,8 +520,24 @@ async function upsertArticle(
     return "error";
   }
 
-  // With ignoreDuplicates: true, count is 0 when the row already existed.
-  return count && count > 0 ? "inserted" : "duplicate";
+  // Correct the category of an existing story without replacing its summary or image.
+  if (!count || count === 0) {
+    const { error: updateError } = await supabase
+      .from("news")
+      .update({ category: article.category })
+      .eq("link", article.link);
+
+    if (updateError) {
+      log("warn", "Could not update duplicate article category", {
+        link: article.link,
+        error: updateError.message,
+      });
+    }
+
+    return "duplicate";
+  }
+
+  return "inserted";
 }
 
 // --------------------
@@ -482,57 +572,123 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const sectionResults = await mapWithConcurrency(SECTIONS, 3, (section) => scrapeSection(section));
     const allArticles = sectionResults.flat();
 
-    const uniqueArticles = Array.from(new Map(allArticles.map((a) => [a.link, a])).values()).slice(
-      0,
-      MAX_TOTAL_ARTICLES
-    );
+    // Deduplicate URLs, preferring the more relevant section over homepage discovery.
+    const articleMap = new Map<string, Article>();
 
-    log("info", "Unique articles collected", { total: uniqueArticles.length });
+    for (const article of allArticles) {
+      const existing = articleMap.get(article.link);
 
-    if (uniqueArticles.length === 0) {
+      if (!existing || sectionPriority(article.section) < sectionPriority(existing.section)) {
+        articleMap.set(article.link, article);
+      }
+    }
+
+    const candidates = Array.from(articleMap.values());
+
+    log("info", "Unique candidates collected", { total: candidates.length });
+
+    if (candidates.length === 0) {
       return res.json({ success: true, message: "No articles found in any section", inserted: 0 });
+    }
+
+    // Check publication date before extracting full text and images.
+    const evaluatedResults = await mapWithConcurrency(candidates, CONCURRENCY, async (article) => {
+      try {
+        const { text, success, imageUrl, publishedAt } =
+          await extractArticleContent(article.link);
+
+        if (!success || !publishedAt || !isRelevantNews(article.title, text)) {
+          return null;
+        }
+
+        return {
+          article: { ...article, publishedAt },
+          text,
+          imageUrl,
+          priority: sectionPriority(article.section),
+        };
+      } catch (err: any) {
+        log("error", "Article extraction failed", {
+          link: article.link,
+          error: err.message,
+        });
+        return null;
+      }
+    });
+
+    const evaluated = evaluatedResults
+      .filter((item): item is NonNullable<typeof item> => item !== null)
+      .sort((a, b) =>
+        a.priority - b.priority ||
+        new Date(b.article.publishedAt!).getTime() -
+          new Date(a.article.publishedAt!).getTime()
+      );
+
+    const selected = evaluated.slice(0, MAX_TOTAL_ARTICLES);
+
+    log("info", "Relevant articles ranked", {
+      candidates: candidates.length,
+      relevant: evaluated.length,
+      selected: selected.length,
+    });
+
+    if (selected.length === 0) {
+      return res.json({
+        success: true,
+        message: "No sufficiently relevant articles found",
+        total_articles_found: candidates.length,
+        total_relevant_articles: 0,
+        inserted: 0,
+      });
     }
 
     let inserted = 0;
     let duplicates = 0;
     let failed = 0;
 
-    await mapWithConcurrency(uniqueArticles, CONCURRENCY, async (article) => {
+    // Generate summaries only for the selected articles.
+    await mapWithConcurrency(selected, CONCURRENCY, async (item) => {
       try {
-        const { text, success, imageUrl } = await extractArticleContent(article.link);
+        const summary = await generateSmartSummary(item.text, item.article.title, env.HF_TOKEN);
 
-        let summary: string;
-        if (!success || text.length < 50) {
-          if (text.length > 10) {
-            summary = `${article.title}. ${text.substring(0, 100)}...`;
-          } else {
-            failed++;
-            return;
-          }
-        } else {
-          summary = await generateSmartSummary(text, article.title, env.HF_TOKEN);
-        }
+        const outcome = await upsertArticle(
+          supabase,
+          item.article,
+          summary,
+          item.imageUrl
+        );
 
-        const outcome = await upsertArticle(supabase, article, summary, imageUrl);
         if (outcome === "inserted") inserted++;
         else if (outcome === "duplicate") duplicates++;
         else failed++;
       } catch (err: any) {
-        log("error", "Article processing failed", { link: article.link, error: err.message });
+        log("error", "Article processing failed", {
+          link: item.article.link,
+          error: err.message,
+        });
         failed++;
       }
     });
 
-    log("info", "Scraper run complete", { inserted, duplicates, failed });
+    log("info", "Scraper run complete", {
+      candidates: candidates.length,
+      relevant: evaluated.length,
+      selected: selected.length,
+      inserted,
+      duplicates,
+      failed,
+    });
 
     return res.json({
       success: true,
       sections_scraped: SECTIONS.length,
-      total_articles_found: uniqueArticles.length,
+      total_articles_found: candidates.length,
+      total_relevant_articles: evaluated.length,
+      articles_selected: selected.length,
       inserted,
       duplicates,
       failed,
-      success_rate: `${Math.round((inserted / uniqueArticles.length) * 100)}%`,
+      success_rate: `${Math.round((inserted / selected.length) * 100)}%`,
     });
   } catch (err: any) {
     log("error", "Scraper crashed", { error: err.message });
