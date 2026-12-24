@@ -27,7 +27,6 @@ export default function ShillongTimesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [category, setCategory] = useState("All");
-  const [search, setSearch] = useState("");
 
   useEffect(() => {
     async function loadArticles() {
@@ -56,20 +55,10 @@ export default function ShillongTimesPage() {
   }, [articles]);
 
   const filteredArticles = useMemo(() => {
-    const term = search.trim().toLowerCase();
-
-    return articles.filter((article) => {
-      const matchesCategory =
-        category === "All" || article.category === category;
-
-      const matchesSearch =
-        !term ||
-        article.title.toLowerCase().includes(term) ||
-        (article.summary || "").toLowerCase().includes(term);
-
-      return matchesCategory && matchesSearch;
-    });
-  }, [articles, category, search]);
+    return articles.filter((article) =>
+      category === "All" || article.category === category
+    );
+  }, [articles, category]);
 
 
   return (
@@ -88,6 +77,20 @@ export default function ShillongTimesPage() {
           <span>INDEPENDENT NEWS ARCHIVE</span>
           <span>{articles.length.toLocaleString("en-IN")} ARTICLES</span>
         </div>
+
+        <nav className="categories" aria-label="Article categories">
+          {categories.map((item) => (
+            <button
+              key={item}
+              type="button"
+              className={category === item ? "selected" : ""}
+              aria-pressed={category === item}
+              onClick={() => setCategory(item)}
+            >
+              {item}
+            </button>
+          ))}
+        </nav>
       </section>
 
       <section className="archive">
@@ -96,29 +99,7 @@ export default function ShillongTimesPage() {
             <div className="eyebrow">EXPLORE THE ARCHIVE</div>
             <h2>Latest stories</h2>
           </div>
-          <div className="search-box">
-            <span>⌕</span>
-            <input
-              type="search"
-              placeholder="Search headlines..."
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              aria-label="Search headlines"
-            />
-          </div>
         </div>
-
-        <nav className="categories" aria-label="Article categories">
-          {categories.map((item) => (
-            <button
-              key={item}
-              className={category === item ? "selected" : ""}
-              onClick={() => setCategory(item)}
-            >
-              {item}
-            </button>
-          ))}
-        </nav>
 
         {loading ? (
           <div className="status">Loading newspaper archive...</div>
@@ -1114,6 +1095,23 @@ export default function ShillongTimesPage() {
           .archive {
             padding-top: 22px;
           }
+        }
+
+        /* Always-visible category filters */
+        .masthead .categories {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: flex-start;
+          gap: 8px;
+          overflow: visible;
+          padding: 16px 0 0;
+          border: 0;
+          scrollbar-width: auto;
+        }
+
+        .masthead .categories button {
+          flex: 0 0 auto;
+          white-space: nowrap;
         }
 \n      `}</style>
     </main>
