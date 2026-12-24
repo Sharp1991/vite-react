@@ -573,6 +573,175 @@ export default function ShillongTimesPage() {
           .card-read { margin-top: 11px; }
           .archive-footer { flex-wrap: wrap; padding: 18px 0; }
         }
+
+        /* KYLLANG mobile publisher refresh */
+
+        .newspaper {
+          background: radial-gradient(ellipse at top, #263d49 0%, #172832 45%, #101b22 100%);
+          color: #f5f5f4;
+          padding: 0 16px 24px;
+        }
+
+        .topbar {
+          max-width: 720px;
+          border-color: rgba(255,255,255,.12);
+        }
+
+        .back-link { color: #e5a84b; }
+        .edition { color: #aebbc2; }
+
+        .masthead {
+          max-width: 720px;
+          text-align: left;
+          padding: 35px 0 25px;
+          border-bottom: 1px solid rgba(255,255,255,.16);
+        }
+
+        .masthead-kicker, .eyebrow { color: #e5a84b; }
+
+        .masthead h1 {
+          color: #f5f5f4;
+          font-family: Arial, Helvetica, sans-serif;
+          font-size: clamp(34px, 8vw, 48px);
+          letter-spacing: -1.8px;
+        }
+
+        .masthead h1 span { color: #e5a84b; }
+        .masthead > p { color: #b7c2c5; }
+
+        .masthead-bottom { color: #aebbc2; }
+
+        .archive {
+          max-width: 720px;
+          padding-top: 30px;
+        }
+
+        .archive-heading h2 {
+          color: #f5f5f4;
+          font-family: Arial, Helvetica, sans-serif;
+          font-size: 27px;
+          letter-spacing: -.7px;
+        }
+
+        .search-box {
+          background: #1c303b;
+          border-color: rgba(255,255,255,.13);
+          color: #aebbc2;
+        }
+
+        .search-box input { color: #f5f5f4; }
+        .search-box input::placeholder { color: #aebbc2; }
+
+        .categories {
+          border-color: rgba(255,255,255,.12);
+        }
+
+        .categories button {
+          background: #1c303b;
+          border-color: rgba(255,255,255,.13);
+          color: #c5d0d3;
+        }
+
+        .categories button.selected {
+          background: #e5a84b;
+          border-color: #e5a84b;
+          color: #172832;
+        }
+
+        .results-line { color: #aebbc2; }
+
+        .lead-story, .story-card {
+          background: #1c303b;
+          border-color: rgba(255,255,255,.12);
+          border-radius: 12px;
+          overflow: hidden;
+        }
+
+        .lead-image { background: #263d49; }
+
+        .image-label {
+          background: #e5a84b;
+          color: #172832;
+          border-radius: 4px;
+        }
+
+        .lead-content h3, .story-card h3 {
+          color: #f5f5f4;
+          font-family: Arial, Helvetica, sans-serif;
+          letter-spacing: -.35px;
+        }
+
+        .lead-content p { color: #c2ccce; }
+        .article-meta { color: #aebbc2; }
+        .article-meta span:first-child { color: #e5a84b; }
+
+        .read-link, .card-read {
+          color: #e5a84b;
+        }
+
+        .story-image { background: #263d49; }
+        .story-body { padding: 16px; }
+
+        .status {
+          background: #1c303b;
+          border-color: rgba(255,255,255,.12);
+          color: #c2ccce;
+          border-radius: 10px;
+        }
+
+        .status.error { color: #ff9a8d; }
+
+        .archive-footer {
+          max-width: 720px;
+          border-color: rgba(255,255,255,.14);
+          color: #aebbc2;
+        }
+
+        .archive-footer strong, .archive-footer a {
+          color: #e5a84b;
+        }
+
+        @media (max-width: 760px) {
+          .newspaper { padding: 0 16px 24px; }
+
+          .stories-grid {
+            grid-template-columns: 1fr;
+            gap: 12px;
+          }
+
+          .story-card {
+            display: grid;
+            grid-template-columns: 112px minmax(0, 1fr);
+            align-items: stretch;
+          }
+
+          .story-image {
+            aspect-ratio: 1 / 1;
+            min-height: 112px;
+          }
+
+          .story-body { padding: 12px; }
+
+          .story-card h3 {
+            margin-top: 9px;
+            font-size: 15px;
+            line-height: 1.35;
+          }
+
+          .story-card .article-meta {
+            font-size: 8px;
+            gap: 7px;
+          }
+
+          .card-read { margin-top: 10px; }
+        }
+
+        @media (max-width: 380px) {
+          .newspaper { padding-left: 12px; padding-right: 12px; }
+          .story-card { grid-template-columns: 96px minmax(0, 1fr); }
+          .story-image { min-height: 96px; }
+        }
+
       `}</style>
     </main>
   );
