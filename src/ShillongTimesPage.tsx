@@ -742,6 +742,326 @@ export default function ShillongTimesPage() {
           .story-image { min-height: 96px; }
         }
 
+
+        /* RUST + SKY BLUE — PUBLISHER PAGE THEME */
+        .newspaper {
+          background: #FFF9F0;
+          color: #292B32;
+        }
+
+        .topbar {
+          border-color: #E9E3DA;
+        }
+
+        .back-link { color: #B94E32; }
+        .edition { color: #737B83; }
+
+        .masthead {
+          border-color: #D9D5CB;
+        }
+
+        .masthead-kicker, .eyebrow {
+          color: #B94E32;
+        }
+
+        .masthead h1 { color: #292B32; }
+        .masthead h1 span { color: #B94E32; }
+        .masthead > p { color: #737B83; }
+        .masthead-bottom { color: #737B83; }
+
+        .archive-heading h2 { color: #292B32; }
+
+        .search-box {
+          background: #FFFFFF;
+          border-color: #E2E7EA;
+          color: #687681;
+        }
+
+        .search-box input { color: #292B32; }
+        .search-box input::placeholder { color: #929AA0; }
+
+        .categories { border-color: #E9E3DA; }
+
+        .categories button {
+          background: #FFFFFF;
+          border-color: #DCE5EA;
+          color: #52616B;
+        }
+
+        .categories button.selected {
+          background: #B94E32;
+          border-color: #B94E32;
+          color: #FFFFFF;
+        }
+
+        .results-line { color: #737B83; }
+
+        .lead-story, .story-card {
+          background: #FFFFFF;
+          border-color: #E9E3DA;
+        }
+
+        .lead-image, .story-image { background: #EAF4FA; }
+
+        .image-label {
+          background: #B94E32;
+          color: #FFFFFF;
+        }
+
+        .lead-content h3, .story-card h3 {
+          color: #292B32;
+        }
+
+        .lead-content h3 a:hover,
+        .story-card h3 a:hover { color: #B94E32; }
+
+        .lead-content p { color: #626B74; }
+
+        .article-meta { color: #737B83; }
+        .article-meta span:first-child { color: #287FAE; }
+
+        .read-link, .card-read { color: #B94E32; }
+
+        .status {
+          background: #FFFFFF;
+          border-color: #E9E3DA;
+          color: #626B74;
+        }
+
+        .status.error { color: #B94E32; }
+
+        .archive-footer {
+          border-color: #E9E3DA;
+          color: #737B83;
+        }
+
+        .archive-footer strong,
+        .archive-footer a { color: #B94E32; }
+
+        @media (hover: hover) {
+          .read-link:hover,
+          .card-read:hover { color: #287FAE; }
+        }
+
+
+/* KYLLANG EDITORIAL REDESIGN V1 — PUBLISHER ARCHIVE */
+
+.newspaper {
+  min-height: 100vh;
+  background: #FFF9F0;
+  color: #292B32;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+.topbar {
+  background: #FFF9F0;
+  border-bottom: 1px solid #E9E3DA;
+}
+
+.back-link {
+  color: #B94E32;
+  font-weight: 750;
+}
+
+.masthead {
+  border-bottom: 2px solid #292B32;
+  padding-bottom: 22px;
+}
+
+.masthead-kicker,
+.eyebrow {
+  color: #B94E32;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+
+.masthead h1 {
+  color: #292B32;
+  font-size: clamp(36px, 8vw, 58px);
+  font-weight: 900;
+  letter-spacing: -.06em;
+  line-height: .98;
+}
+
+.masthead h1 span {
+  color: #B94E32;
+}
+
+.masthead > p {
+  color: #737B83;
+  line-height: 1.6;
+}
+
+.archive-heading h2 {
+  color: #292B32;
+  font-size: clamp(23px, 5vw, 30px);
+  font-weight: 850;
+  letter-spacing: -.04em;
+}
+
+.search-box {
+  background: #FFFFFF;
+  border: 1px solid #E2E7EA;
+  border-radius: 13px;
+  color: #687681;
+}
+
+.search-box:focus-within {
+  border-color: #B94E32;
+  box-shadow: 0 0 0 3px rgba(185,78,50,.09);
+}
+
+.search-box input {
+  color: #292B32;
+}
+
+.search-box input::placeholder {
+  color: #929AA0;
+}
+
+.categories {
+  border-bottom: 1px solid #E9E3DA;
+  gap: 8px;
+  padding: 14px 0;
+}
+
+.categories button {
+  background: #FFFFFF;
+  border: 1px solid #E2E7EA;
+  border-radius: 999px;
+  color: #59636D;
+  padding: 9px 15px;
+  font-size: 12px;
+  font-weight: 750;
+  transition: all .2s ease;
+}
+
+.categories button.selected {
+  background: #B94E32;
+  border-color: #B94E32;
+  color: #FFFFFF;
+  box-shadow: 0 3px 10px rgba(185,78,50,.2);
+}
+
+.categories button:not(.selected):hover {
+  background: #FFF0E9;
+  border-color: #D9A18F;
+  color: #B94E32;
+}
+
+.results-line {
+  color: #737B83;
+  font-size: 12px;
+}
+
+.lead-story,
+.story-card {
+  background: #FFFFFF;
+  border: 1px solid #E9E3DA;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 8px 26px rgba(41,43,50,.055);
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+
+.lead-story:hover,
+.story-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 13px 30px rgba(41,43,50,.09);
+}
+
+.lead-image,
+.story-image {
+  background: #EAF4FA;
+}
+
+.image-label {
+  background: #B94E32;
+  color: #FFFFFF;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+
+.lead-content h3,
+.story-card h3 {
+  color: #292B32;
+  font-weight: 850;
+  letter-spacing: -.035em;
+  line-height: 1.2;
+}
+
+.lead-content h3 a:hover,
+.story-card h3 a:hover {
+  color: #B94E32;
+}
+
+.lead-content p {
+  color: #626B74;
+  line-height: 1.65;
+}
+
+.article-meta {
+  color: #737B83;
+  font-size: 11px;
+}
+
+.article-meta span:first-child {
+  color: #287FAE;
+  font-weight: 750;
+}
+
+.read-link,
+.card-read {
+  color: #B94E32;
+  font-size: 12px;
+  font-weight: 850;
+}
+
+.status {
+  background: #FFFFFF;
+  border: 1px solid #E9E3DA;
+  border-radius: 14px;
+  color: #626B74;
+}
+
+.status.error {
+  color: #B94E32;
+}
+
+.archive-footer {
+  border-top: 1px solid #E9E3DA;
+  color: #737B83;
+}
+
+.archive-footer strong,
+.archive-footer a {
+  color: #B94E32;
+}
+
+@media (max-width: 640px) {
+  .masthead {
+    padding-bottom: 18px;
+  }
+
+  .lead-story,
+  .story-card {
+    border-radius: 15px;
+  }
+
+  .categories {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .categories::-webkit-scrollbar {
+    display: none;
+  }
+}
+
       `}</style>
     </main>
   );

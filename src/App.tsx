@@ -509,6 +509,325 @@ export default function App() {
             font-size: 14px;
           }
         }
+
+        /* RUST + SKY BLUE — KYLLANG THEME */
+        body { background: #FFF9F0; }
+
+        .app {
+          background: linear-gradient(180deg, #FFF9F0 0%, #F5F8FA 100%);
+          color: #292B32;
+        }
+
+        .header, .publisher-navigation {
+          border-color: #E9E3DA;
+        }
+
+        .brand span { color: #B94E32; }
+
+        .language-switch {
+          background: #EAF1F5;
+        }
+
+        .language-switch button { color: #65717A; }
+
+        .language-switch button.active {
+          background: #B94E32;
+          color: #FFFFFF;
+        }
+
+        .publisher-heading a { color: #B94E32; }
+
+        .publisher-chip {
+          border-color: #DCE5EA;
+          background: #FFFFFF;
+          color: #52616B;
+        }
+
+        .publisher-chip.current {
+          background: #B94E32;
+          border-color: #B94E32;
+          color: #FFFFFF;
+        }
+
+        .section-label, .category { color: #287FAE; }
+
+        .news-card {
+          background: #FFFFFF;
+          border: 1px solid #E9E3DA;
+          box-shadow: 0 12px 35px rgba(41,43,50,.09);
+        }
+
+        .image-container { background: #EAF4FA; }
+
+        .metadata {
+          background: #EAF4FA;
+          color: #687681;
+        }
+
+        .source { color: #B94E32; }
+
+        .headline { color: #292B32; }
+
+        .summary { color: #626B74; }
+
+        .article-link { color: #B94E32; }
+
+        .navigation { color: #737B83; }
+
+        .footer { color: #899198; }
+
+        .message {
+          background: #FFFFFF;
+          color: #626B74;
+          border: 1px solid #E9E3DA;
+        }
+
+
+/* KYLLANG EDITORIAL REDESIGN V1 */
+
+:root {
+  --ky-rust: #B94E32;
+  --ky-rust-dark: #913A26;
+  --ky-sky: #78BDE8;
+  --ky-cream: #FFF9F0;
+  --ky-ink: #292B32;
+  --ky-muted: #737B83;
+  --ky-line: #E9E3DA;
+  --ky-blue-soft: #EAF4FA;
+}
+
+body {
+  background: var(--ky-cream);
+  color: var(--ky-ink);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+.app {
+  min-height: 100vh;
+  background: var(--ky-cream);
+  color: var(--ky-ink);
+}
+
+/* Brand and masthead */
+.header {
+  background: rgba(255,249,240,.96);
+  border-bottom: 1px solid var(--ky-line);
+  padding-top: max(14px, env(safe-area-inset-top));
+  padding-bottom: 12px;
+  backdrop-filter: blur(16px);
+}
+
+.brand {
+  letter-spacing: -1.5px;
+  font-weight: 900;
+}
+
+.brand span {
+  color: var(--ky-rust);
+}
+
+.header small,
+.edition,
+.timestamp {
+  color: var(--ky-muted);
+  letter-spacing: .08em;
+}
+
+/* Language selector */
+.language-switch {
+  display: inline-flex;
+  padding: 4px;
+  gap: 3px;
+  border: 1px solid var(--ky-line);
+  border-radius: 12px;
+  background: #F0ECE5;
+}
+
+.language-switch button {
+  border-radius: 9px;
+  padding: 8px 13px;
+  color: var(--ky-muted);
+  font-size: 12px;
+  font-weight: 750;
+  transition: .2s ease;
+}
+
+.language-switch button.active {
+  background: var(--ky-rust);
+  color: white;
+  box-shadow: 0 3px 9px rgba(185,78,50,.2);
+}
+
+/* Publisher navigation */
+.publisher-navigation {
+  background: var(--ky-cream);
+  border-bottom: 1px solid var(--ky-line);
+}
+
+.publisher-chip {
+  border: 1px solid var(--ky-line);
+  border-radius: 999px;
+  background: white;
+  color: #59636D;
+  font-weight: 650;
+  transition: all .2s ease;
+}
+
+.publisher-chip.current {
+  background: var(--ky-rust);
+  color: white;
+  border-color: var(--ky-rust);
+  box-shadow: 0 3px 10px rgba(185,78,50,.18);
+}
+
+.publisher-chip:not(.current):hover {
+  border-color: var(--ky-rust);
+  color: var(--ky-rust);
+}
+
+/* Story presentation */
+.news-card {
+  background: #FFFFFF;
+  color: var(--ky-ink);
+  border: 1px solid var(--ky-line);
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 10px 32px rgba(41,43,50,.07);
+}
+
+.image-container {
+  background: var(--ky-blue-soft);
+  overflow: hidden;
+}
+
+.image-container img {
+  transition: transform .45s ease;
+}
+
+.news-card:hover .image-container img {
+  transform: scale(1.025);
+}
+
+.section-label,
+.category {
+  color: #287FAE;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+
+.source {
+  color: var(--ky-rust);
+  font-weight: 750;
+  letter-spacing: .04em;
+}
+
+.headline {
+  color: var(--ky-ink);
+  font-weight: 850;
+  letter-spacing: -.045em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+.summary {
+  color: #626B74;
+  line-height: 1.65;
+}
+
+.metadata {
+  background: var(--ky-blue-soft);
+  color: #52616B;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.article-link {
+  color: var(--ky-rust);
+  font-weight: 800;
+}
+
+.article-link:hover {
+  color: var(--ky-rust-dark);
+}
+
+/* Navigation and controls */
+.navigation {
+  background: rgba(255,249,240,.97);
+  border-top: 1px solid var(--ky-line);
+  color: var(--ky-muted);
+  backdrop-filter: blur(16px);
+}
+
+.navigation button {
+  transition: all .2s ease;
+}
+
+.navigation button.active {
+  color: var(--ky-rust);
+  font-weight: 850;
+}
+
+.navigation button.active svg {
+  stroke-width: 2.5;
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--ky-sky);
+  outline-offset: 3px;
+}
+
+.message {
+  background: white;
+  color: #626B74;
+  border: 1px solid var(--ky-line);
+  border-radius: 16px;
+}
+
+.footer {
+  color: #899198;
+}
+
+/* Mobile polish */
+@media (max-width: 640px) {
+  .app {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .header {
+    padding-left: 17px;
+    padding-right: 17px;
+  }
+
+  .news-card {
+    border-radius: 19px;
+  }
+
+  .headline {
+    font-size: clamp(25px, 7vw, 34px);
+  }
+
+  .summary {
+    font-size: 14px;
+  }
+
+  .publisher-chip {
+    padding: 8px 13px;
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
       `}</style>
     </main>
   );
