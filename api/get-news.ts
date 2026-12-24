@@ -11,6 +11,7 @@ export default async function handler(req, res) {
     const { data, error } = await supabase
       .from("news") // ✅ Option A
       .select("*")
+      .eq("is_featured", true)
       .order("published_at", { ascending: false })
       .limit(50);
 
