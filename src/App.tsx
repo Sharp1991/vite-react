@@ -9,6 +9,7 @@ type NewsItem = {
   source: string;
   published_at: string;
   category?: string;
+  language: "en" | "kha";
 };
 
 export default function App() {
@@ -17,22 +18,37 @@ export default function App() {
   const [startX, setStartX] = useState(0);
   const [direction, setDirection] = useState<"left" | "right">("left");
   const [loading, setLoading] = useState(true);
+  const [selectedLanguage, setSelectedLanguage] = useState<"en" | "kha">("en");
 
-  // ✅ Fetch from API (NOT Supabase)
   useEffect(() => {
     async function fetchNews() {
       try {
         const res = await fetch("/api/get-news");
+        if (!res.ok) throw new Error("Failed to fetch news");
         const data = await res.json();
-        setNewsList(data || []);
+        setNewsList(Array.isArray(data) ? data : []);
       } catch (err) {
         console.error("Failed to fetch news", err);
       } finally {
         setLoading(false);
       }
     }
+
     fetchNews();
   }, []);
+
+  const filteredNews = newsList.filter(
+    (item) => item.language === selectedLanguage
+  );
+
+  const news = filteredNews[index];
+
+  function changeLanguage(language: "en" | "kha") {
+    if (language === selectedLanguage) return;
+    setSelectedLanguage(language);
+    setIndex(0);
+    setDirection("left");
+  }
 
   function handleTouchStart(e: React.TouchEvent<HTMLDivElement>) {
     setStartX(e.touches[0].clientX);
@@ -42,132 +58,383 @@ export default function App() {
     const endX = e.changedTouches[0].clientX;
     const diff = startX - endX;
 
-    if (diff > 60 && index < newsList.length - 1) {
+    if (diff > 60 && index < filteredNews.length - 1) {
       setDirection("left");
-      setIndex(index + 1);
+      setIndex((current) => current + 1);
     }
 
     if (diff < -60 && index > 0) {
       setDirection("right");
-      setIndex(index - 1);
+      setIndex((current) => current - 1);
     }
   }
 
-  const news = newsList[index];
-
-  if (loading || !news) {
-    return (
-      <div style={{
-        height: "100vh",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        background: "#000",
-        color: "#fff"
-      }}>
-        Loading Meghalaya News…
-      </div>
-    );
-  }
+  const dateLabel = news?.published_at
+    ? new Date(news.published_at).toLocaleDateString(
+        selectedLanguage === "en" ? "en-IN" : "en-IN",
+        { day: "numeric", month: "short", year: "numeric" }
+      )
+    : "";
 
   return (
-    <div
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
-      style={{
-        height: "100vh",
-        width: "100vw",
-        background: "linear-gradient(180deg, #0f2027, #203a43, #2c5364)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        overflow: "hidden",
-        color: "#fff",
-      }}
-    >
-      <div
-        key={news.id}
-        style={{
-          maxWidth: "680px",
-          width: "94%",
-          background: "rgba(0,0,0,0.65)",
-          borderRadius: "22px",
-          overflow: "hidden",
-          animation: `${direction === "left" ? "slideLeft" : "slideRight"} 0.35s ease`,
-          boxShadow: "0 20px 40px rgba(0,0,0,0.45)",
-        }}
-      >
-        <img
-          src={news.image || "/news-fallback.svg"}
-          onError={(e) => {
-            (e.target as HTMLImageElement).src = "/news-fallback.svg";
-          }}
-          style={{
-            width: "100%",
-            height: "220px",
-            objectFit: "cover",
-          }}
-        />
+    <main className="app">
+      <div className="page">
+        <header className="header">
+          <div className="brand">KYLLANG<span>.</span></div>
 
-        <div style={{
-          padding: "10px 16px",
-          fontSize: "12px",
-          color: "#9ca3af",
-          display: "flex",
-          justifyContent: "space-between",
-          background: "rgba(0,0,0,0.7)",
-        }}>
-          <span>{news.source}</span>
-          <span>{new Date(news.published_at).toDateString()}</span>
-        </div>
-
-        <div style={{ padding: "22px" }}>
-          <h2 style={{ marginBottom: "14px", fontSize: "22px" }}>
-            {news.title}
-          </h2>
-
-          <p style={{ fontSize: "16px", lineHeight: "1.65", color: "#d1d5db" }}>
-            {news.summary}
-          </p>
-
-          {news.category && (
-            <div style={{ marginTop: "10px", fontSize: "12px", color: "#aaa" }}>
-              Category: {news.category}
-            </div>
-          )}
-
-          <a
-            href={news.link}
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{
-              display: "inline-block",
-              marginTop: "20px",
-              color: "#60a5fa",
-              textDecoration: "none",
-            }}
-          >
-            Read full article →
-          </a>
-
-          <div style={{ marginTop: "20px", fontSize: "12px", color: "#9ca3af" }}>
-            Swipe left ⬅️ • Swipe right ➡️
+          <div className="language-switch" aria-label="Select language">
+            <button
+              className={selectedLanguage === "en" ? "active" : ""}
+              onClick={() => changeLanguage("en")}
+              aria-pressed={selectedLanguage === "en"}
+            >
+              EN
+            </button>
+            <button
+              className={selectedLanguage === "kha" ? "active" : ""}
+              onClick={() => changeLanguage("kha")}
+              aria-pressed={selectedLanguage === "kha"}
+            >
+              KH
+            </button>
           </div>
+        </header>
+
+        <div className="section-label">
+          {selectedLanguage === "en" ? "LATEST STORIES" : "KI KHUBOR BA THYMMA"}
         </div>
+
+        {loading ? (
+          <div className="message">Loading KYLLANG...</div>
+        ) : !news ? (
+          <div className="message">
+            No {selectedLanguage === "en" ? "English" : "Khasi"} news available yet.
+          </div>
+        ) : (
+          <>
+            <div
+              className="news-card"
+              onTouchStart={handleTouchStart}
+              onTouchEnd={handleTouchEnd}
+            >
+              <div
+                key={news.id}
+                className={`card-content ${direction === "left" ? "slide-left" : "slide-right"}`}
+              >
+                <div className="image-container">
+                  <img
+                    src={news.image || "/news-fallback.svg"}
+                    alt={news.title}
+                    onError={(e) => {
+                      const img = e.currentTarget;
+                      if (!img.src.endsWith("/news-fallback.svg")) {
+                        img.src = "/news-fallback.svg";
+                      }
+                    }}
+                  />
+                </div>
+
+                <div className="metadata">
+                  <span className="source">{news.source}</span>
+                  <span>{dateLabel}</span>
+                </div>
+
+                <div className="article-content">
+                  {news.category && (
+                    <div className="category">{news.category}</div>
+                  )}
+
+                  <h1 className="headline">{news.title}</h1>
+
+                  <p className="summary">{news.summary}</p>
+
+                  <a
+                    className="article-link"
+                    href={news.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {selectedLanguage === "en"
+                      ? "Read full article"
+                      : "Pule ia ka khubor baroh"} 
+                    <span>→</span>
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <div className="navigation">
+              <span>{index + 1} / {filteredNews.length}</span>
+              <span>SWIPE TO EXPLORE</span>
+            </div>
+          </>
+        )}
+
+        <footer className="footer">
+          KYLLANG · STORIES THAT MATTER
+        </footer>
       </div>
 
-      <style>
-        {`
-          @keyframes slideLeft {
-            from { transform: translateX(60px); opacity: 0; }
-            to { transform: translateX(0); opacity: 1; }
+      <style>{`
+        * {
+          box-sizing: border-box;
+        }
+
+        body {
+          margin: 0;
+          background: #101b22;
+        }
+
+        .app {
+          min-height: 100vh;
+          width: 100%;
+          background:
+            radial-gradient(ellipse at top, #263d49 0%, #172832 45%, #101b22 100%);
+          color: #f5f5f4;
+          padding: 0 16px 24px;
+          font-family: Arial, Helvetica, sans-serif;
+        }
+
+        .page {
+          width: 100%;
+          max-width: 680px;
+          margin: 0 auto;
+        }
+
+        .header {
+          height: 72px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          border-bottom: 1px solid rgba(255,255,255,0.12);
+          margin-bottom: 25px;
+        }
+
+        .brand {
+          font-size: 25px;
+          font-weight: 900;
+          letter-spacing: 2px;
+        }
+
+        .brand span {
+          color: #e5a84b;
+        }
+
+        .language-switch {
+          display: flex;
+          align-items: center;
+          gap: 3px;
+          background: rgba(0,0,0,0.35);
+          padding: 4px;
+          border-radius: 9px;
+        }
+
+        .language-switch button {
+          border: 0;
+          background: transparent;
+          color: #aebbc2;
+          padding: 7px 13px;
+          border-radius: 6px;
+          font-size: 12px;
+          font-weight: 800;
+          letter-spacing: 0.5px;
+          cursor: pointer;
+        }
+
+        .language-switch button.active {
+          background: #f5f5f4;
+          color: #172832;
+        }
+
+        .section-label {
+          color: #d6a85c;
+          font-size: 11px;
+          font-weight: 800;
+          letter-spacing: 2px;
+          margin-bottom: 14px;
+        }
+
+        .news-card {
+          width: 100%;
+          background: #1b2b34;
+          border: 1px solid rgba(255,255,255,0.09);
+          border-radius: 15px;
+          overflow: hidden;
+          box-shadow: 0 18px 45px rgba(0,0,0,0.3);
+          touch-action: pan-y;
+        }
+
+        .card-content {
+          width: 100%;
+        }
+
+        .image-container {
+          width: 100%;
+          aspect-ratio: 16 / 9;
+          background: #263943;
+          overflow: hidden;
+        }
+
+        .image-container img {
+          display: block;
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+        }
+
+        .metadata {
+          min-height: 43px;
+          padding: 12px 17px;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 12px;
+          background: #14232b;
+          color: #9eabb1;
+          font-size: 11px;
+        }
+
+        .source {
+          color: #e2b66f;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.6px;
+        }
+
+        .article-content {
+          padding: 21px 20px 23px;
+          display: flex;
+          flex-direction: column;
+        }
+
+        .category {
+          color: #d6a85c;
+          font-size: 10px;
+          font-weight: 800;
+          letter-spacing: 1.2px;
+          text-transform: uppercase;
+          margin-bottom: 10px;
+        }
+
+        .headline {
+          font-size: 23px;
+          line-height: 1.35;
+          font-weight: 800;
+          margin: 0 0 14px;
+          min-height: 2.7em;
+          display: -webkit-box;
+          -webkit-line-clamp: 3;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+          overflow-wrap: anywhere;
+        }
+
+        .summary {
+          color: #c2cdd2;
+          font-size: 15px;
+          line-height: 1.7;
+          margin: 0;
+          min-height: 8.5em;
+          display: -webkit-box;
+          -webkit-line-clamp: 5;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+          overflow-wrap: anywhere;
+        }
+
+        .article-link {
+          display: inline-flex;
+          align-items: center;
+          gap: 9px;
+          align-self: flex-start;
+          margin-top: 22px;
+          color: #e5b76b;
+          font-size: 14px;
+          font-weight: 700;
+          text-decoration: none;
+        }
+
+        .article-link span {
+          font-size: 19px;
+        }
+
+        .navigation {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-top: 16px;
+          color: #a9b6bc;
+          font-size: 11px;
+          letter-spacing: 0.7px;
+        }
+
+        .footer {
+          text-align: center;
+          margin-top: 45px;
+          color: #647780;
+          font-size: 10px;
+          letter-spacing: 1.5px;
+        }
+
+        .message {
+          min-height: 260px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          text-align: center;
+          color: #c2cdd2;
+          font-size: 15px;
+          padding: 25px;
+          background: rgba(0,0,0,0.15);
+          border-radius: 15px;
+        }
+
+        .slide-left {
+          animation: slideLeft 0.3s ease;
+        }
+
+        .slide-right {
+          animation: slideRight 0.3s ease;
+        }
+
+        @keyframes slideLeft {
+          from { transform: translateX(35px); opacity: 0; }
+          to { transform: translateX(0); opacity: 1; }
+        }
+
+        @keyframes slideRight {
+          from { transform: translateX(-35px); opacity: 0; }
+          to { transform: translateX(0); opacity: 1; }
+        }
+
+        @media (max-width: 480px) {
+          .app {
+            padding-left: 12px;
+            padding-right: 12px;
           }
-          @keyframes slideRight {
-            from { transform: translateX(-60px); opacity: 0; }
-            to { transform: translateX(0); opacity: 1; }
+
+          .header {
+            height: 64px;
+            margin-bottom: 21px;
           }
-        `}
-      </style>
-    </div>
+
+          .brand {
+            font-size: 22px;
+          }
+
+          .headline {
+            font-size: 21px;
+          }
+
+          .article-content {
+            padding: 18px 16px 20px;
+          }
+
+          .summary {
+            font-size: 14px;
+          }
+        }
+      `}</style>
+    </main>
   );
 }
