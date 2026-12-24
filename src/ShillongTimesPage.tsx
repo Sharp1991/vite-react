@@ -1159,6 +1159,42 @@ export default function ShillongTimesPage() {
           }
         }
 
+
+        /* Match publisher header and footer to homepage */
+        .topbar {
+          height: 43px;
+          min-height: 43px;
+          flex: 0 0 43px;
+          padding-top: 2px;
+          padding-bottom: 5px;
+        }
+
+        .archive-footer {
+          min-height: 0;
+          flex: 0 0 auto;
+          margin-top: 0;
+          padding: 0;
+        }
+
+        .archive-home-button {
+          width: 34px;
+          height: 30px;
+          border-radius: 9px;
+        }
+
+        .archive-home-button svg {
+          width: 19px;
+          height: 19px;
+        }
+
+        @media (max-height: 680px) {
+          .topbar {
+            height: 38px;
+            min-height: 38px;
+            flex-basis: 38px;
+          }
+        }
+
       `}</style>
     </main>
   );
