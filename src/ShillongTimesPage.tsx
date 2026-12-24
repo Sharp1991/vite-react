@@ -65,7 +65,8 @@ export default function ShillongTimesPage() {
     <main className="newspaper">
       <header className="topbar">
         <a className="back-link" href="/" aria-label="KYLLANG home">
-          KYLLANG<span className="brand-dot">.</span>
+          <img className="publisher-brand-icon" src="/kyllang-icon.svg" alt="" aria-hidden="true" />
+          <span>KYLLANG<span className="brand-dot">.</span></span>
         </a>
       </header>
 
@@ -1015,7 +1016,7 @@ export default function ShillongTimesPage() {
         }
 
         .back-link {
-          color: #292B32;
+          color: #B94E32;
           font-size: 23px;
           font-weight: 900;
           letter-spacing: -1.2px;
@@ -1180,9 +1181,19 @@ export default function ShillongTimesPage() {
         }
 
         .back-link {
+          display: flex;
+          align-items: center;
+          gap: 7px;
           font-size: 20px;
           letter-spacing: -1.2px;
           font-weight: 900;
+        }
+
+        .publisher-brand-icon {
+          width: 28px;
+          height: 28px;
+          display: block;
+          flex: 0 0 28px;
         }
 
         .archive-footer {
