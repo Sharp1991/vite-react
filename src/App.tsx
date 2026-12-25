@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import ShillongTimesPage from "./ShillongTimesPage";
+import NongsainHimaPage from "./NongsainHimaPage";
 import { usePagedArticles } from "./hooks/usePagedArticles";
 
 type NewsItem = {
@@ -17,6 +18,9 @@ type NewsItem = {
 export default function App() {
   if (window.location.pathname === "/the-shillong-times") {
     return <ShillongTimesPage />;
+  }
+  if (window.location.pathname === "/nongsain-hima") {
+    return <NongsainHimaPage />;
   }
   return <HomeFeed />;
 }
@@ -140,6 +144,9 @@ function HomeFeed() {
           <div className="publisher-list">
             <a className="publisher-chip current" href="/the-shillong-times">
               Shillong Times
+            </a>
+            <a className="publisher-chip" href="/nongsain-hima">
+              Nongsain Hima
             </a>
             <span className="publisher-chip upcoming" aria-disabled="true">
               Mawphor
