@@ -1227,6 +1227,46 @@ export default function ShillongTimesPage() {
           }
         }
 
+
+        /* Fixed newspaper header and footer; only archive content scrolls */
+        .newspaper {
+          height: 100vh;
+          height: 100dvh;
+          min-height: 0;
+          overflow: hidden;
+          display: flex;
+          flex-direction: column;
+        }
+
+        .topbar {
+          flex: 0 0 54px;
+          position: relative;
+          z-index: 5;
+          background: #FFF9F0;
+        }
+
+        .masthead {
+          flex: 0 0 auto;
+        }
+
+        .archive {
+          flex: 1 1 auto;
+          min-height: 0;
+          overflow-y: auto;
+          overscroll-behavior: contain;
+          padding-bottom: 24px;
+          -webkit-overflow-scrolling: touch;
+        }
+
+        .archive-footer {
+          flex: 0 0 48px;
+          min-height: 48px;
+          margin: 0 auto;
+          background: #FFF9F0;
+          position: relative;
+          z-index: 5;
+        }
+
       `}</style>
     </main>
   );
