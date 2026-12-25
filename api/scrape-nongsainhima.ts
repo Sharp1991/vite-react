@@ -8,7 +8,7 @@ const SECTION_URL = `${SOURCE_URL}/topic/meghalaya/`;
 
 const MAX_ARTICLES = 25;
 const MAX_TOTAL_ARTICLES = 25;
-const MAX_ARTICLE_AGE_HOURS = 15;
+const MAX_ARTICLE_AGE_HOURS = 40;
 const CONCURRENCY = 4;
 const MAX_RETRIES = 2;
 

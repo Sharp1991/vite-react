@@ -2,15 +2,18 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "schedules": {
     "quick-news-daily-scrape": {
-      "schedule": "0 7,13,19 * * *",
-      "timezone": "Asia/Kolkata",
+      "schedule": "30 1,7,13 * * *",
       "path": "/api/scrape-news",
       "requestMethod": "GET"
     },
     "mawphor-khasi-daily-scrape": {
-      "schedule": "0 8,14,20 * * *",
-      "timezone": "Asia/Kolkata",
+      "schedule": "30 2,8,14 * * *",
       "path": "/api/scrape-mawphor",
+      "requestMethod": "GET"
+    },
+    "nongsain-hima-khasi-daily-scrape": {
+      "schedule": "30 3,9,15 * * *",
+      "path": "/api/scrape-nongsainhima",
       "requestMethod": "GET"
     }
   },
