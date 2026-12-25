@@ -109,6 +109,7 @@ export default function App() {
               aria-pressed={selectedLanguage === "en"}
             >
               English
+              <span className="language-news-label">NEWS</span>
             </button>
             <button
               className={selectedLanguage === "kha" ? "active" : ""}
@@ -116,6 +117,7 @@ export default function App() {
               aria-pressed={selectedLanguage === "kha"}
             >
               Khasi
+              <span className="language-news-label">NEWS</span>
             </button>
           </div>
         </header>
@@ -1214,9 +1216,22 @@ a:focus-visible {
 
 .language-switch button {
   min-width: 58px;
-  padding: 7px 10px;
+  padding: 4px 10px;
   font-size: 11px;
   white-space: nowrap;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  line-height: 1.1;
+}
+
+.language-news-label {
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  line-height: 1;
 }
 
 @media (max-width: 380px) {
