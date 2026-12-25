@@ -20,6 +20,8 @@ export default function App() {
   const [startX, setStartX] = useState(0);
   const [direction, setDirection] = useState<"left" | "right">("left");
   const [loading, setLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [refreshMessage, setRefreshMessage] = useState("");
   const [selectedLanguage, setSelectedLanguage] = useState<"en" | "kha">("en");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [isCategoryOpen, setIsCategoryOpen] = useState(false);
@@ -40,6 +42,33 @@ export default function App() {
 
     fetchNews();
   }, []);
+
+  async function refreshNews() {
+    if (isRefreshing) return;
+
+    setIsRefreshing(true);
+    setRefreshMessage("");
+
+    try {
+      const response = await fetch("/api/get-news", { cache: "no-store" });
+      if (!response.ok) throw new Error("Failed to refresh news");
+
+      const result = await response.json();
+      const freshNews: NewsItem[] = Array.isArray(result) ? result : [];
+      const previousIds = new Set(newsList.map((item) => item.id));
+      const newCount = freshNews.filter((item) => !previousIds.has(item.id)).length;
+
+      setNewsList(freshNews);
+      setIndex(0);
+      setDirection("right");
+      setRefreshMessage(newCount > 0 ? `${newCount} new` : "Up to date");
+    } catch (err) {
+      console.error("Failed to refresh news", err);
+      setRefreshMessage("Try again");
+    } finally {
+      setIsRefreshing(false);
+    }
+  }
 
   const languageNews = newsList.filter(
     (item) => item.language === selectedLanguage
@@ -268,6 +297,20 @@ export default function App() {
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" />
             </svg>
+          </button>
+
+          <button
+            type="button"
+            className={`refresh-control${isRefreshing ? " is-refreshing" : ""}`}
+            aria-label="Refresh news"
+            title="Check for new stories"
+            onClick={refreshNews}
+            disabled={isRefreshing}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 11a8 8 0 0 0-14.9-4M4 4v4h4M4 13a8 8 0 0 0 14.9 4M20 20v-4h-4" />
+            </svg>
+            <span>{isRefreshing ? "Checking..." : refreshMessage || "Refresh"}</span>
           </button>
         </footer>
       </div>
@@ -1121,6 +1164,47 @@ a:focus-visible {
   stroke-linejoin: round;
 }
 
+.footer {
+  gap: 12px;
+}
+
+.refresh-button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 30px;
+  padding: 5px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #287FAE;
+  cursor: pointer;
+}
+
+.refresh-button svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.refresh-button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.refresh-button.is-refreshing svg {
+  animation: ky-refresh-spin 0.8s linear infinite;
+}
+
+@keyframes ky-refresh-spin {
+  to { transform: rotate(360deg); }
+}
+
+
 .message {
   flex: 1 1 auto;
   min-height: 0;
@@ -1446,6 +1530,63 @@ body {
 
         .category-option:active {
           background: #F5E5DD;
+        }
+
+        .footer {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 12px;
+        }
+
+        .refresh-control {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 3px;
+          min-width: 48px;
+          min-height: 38px;
+          padding: 3px 5px;
+          border: 0;
+          border-radius: 9px;
+          background: transparent;
+          color: #B94E32;
+          cursor: pointer;
+          font: inherit;
+          letter-spacing: 0;
+        }
+
+        .refresh-control svg {
+          width: 18px;
+          height: 18px;
+          fill: none;
+          stroke: currentColor;
+          stroke-width: 1.8;
+          stroke-linecap: round;
+          stroke-linejoin: round;
+        }
+
+        .refresh-control span {
+          max-width: 85px;
+          font-size: 8px;
+          line-height: 1;
+          font-weight: 700;
+          white-space: nowrap;
+          letter-spacing: .2px;
+        }
+
+        .refresh-control:disabled {
+          opacity: .65;
+          cursor: wait;
+        }
+
+        .refresh-control.is-refreshing svg {
+          animation: kyRefreshSpin .8s linear infinite;
+        }
+
+        @keyframes kyRefreshSpin {
+          to { transform: rotate(360deg); }
         }
 
       `}</style>

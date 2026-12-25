@@ -25,6 +25,8 @@ function formatDate(value: string) {
 export default function ShillongTimesPage() {
   const [articles, setArticles] = useState<Article[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [refreshMessage, setRefreshMessage] = useState("");
   const [error, setError] = useState("");
   const [category, setCategory] = useState("All");
 
@@ -45,6 +47,38 @@ export default function ShillongTimesPage() {
 
     loadArticles();
   }, []);
+
+  async function refreshArticles() {
+    if (isRefreshing) return;
+
+    setIsRefreshing(true);
+    setRefreshMessage("");
+    setError("");
+
+    try {
+      const response = await fetch("/api/get-shillong-times", {
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error("Could not refresh articles");
+
+      const result = await response.json();
+      const freshArticles: Article[] = Array.isArray(result.articles)
+        ? result.articles
+        : [];
+      const previousIds = new Set(articles.map((article) => article.id));
+      const newCount = freshArticles.filter(
+        (article) => !previousIds.has(article.id)
+      ).length;
+
+      setArticles(freshArticles);
+      setRefreshMessage(newCount > 0 ? `${newCount} new` : "Up to date");
+    } catch (err) {
+      console.error("Failed to refresh archive", err);
+      setRefreshMessage("Try again");
+    } finally {
+      setIsRefreshing(false);
+    }
+  }
 
   const categories = useMemo(() => {
     const values = articles
@@ -166,6 +200,19 @@ export default function ShillongTimesPage() {
             <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" />
           </svg>
         </a>
+        <button
+          type="button"
+          className={`archive-refresh-control${isRefreshing ? " is-refreshing" : ""}`}
+          aria-label="Refresh newspaper archive"
+          title="Check for new articles"
+          onClick={refreshArticles}
+          disabled={isRefreshing}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 11a8 8 0 0 0-14.9-4M4 4v4h4M4 13a8 8 0 0 0 14.9 4M20 20v-4h-4" />
+          </svg>
+          <span>{isRefreshing ? "Checking..." : refreshMessage || "Refresh"}</span>
+        </button>
       </footer>
 
       <style>{`
@@ -1265,6 +1312,58 @@ export default function ShillongTimesPage() {
           background: #FFF9F0;
           position: relative;
           z-index: 5;
+        }
+
+        .archive-footer {
+          gap: 12px;
+        }
+
+        .archive-refresh-control {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 2px;
+          width: 48px;
+          height: 42px;
+          padding: 3px;
+          border: 0;
+          border-radius: 9px;
+          background: transparent;
+          color: #B94E32;
+          cursor: pointer;
+          font: inherit;
+        }
+
+        .archive-refresh-control svg {
+          width: 19px;
+          height: 19px;
+          fill: none;
+          stroke: currentColor;
+          stroke-width: 1.8;
+          stroke-linecap: round;
+          stroke-linejoin: round;
+        }
+
+        .archive-refresh-control span {
+          max-width: 85px;
+          font-size: 8px;
+          line-height: 1;
+          font-weight: 700;
+          white-space: nowrap;
+        }
+
+        .archive-refresh-control:disabled {
+          opacity: .65;
+          cursor: wait;
+        }
+
+        .archive-refresh-control.is-refreshing svg {
+          animation: kyArchiveRefreshSpin .8s linear infinite;
+        }
+
+        @keyframes kyArchiveRefreshSpin {
+          to { transform: rotate(360deg); }
         }
 
       `}</style>
