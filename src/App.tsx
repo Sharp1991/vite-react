@@ -780,7 +780,7 @@ body {
 .publisher-chip {
   border: 1px solid var(--ky-line);
   border-radius: 999px;
-  background: white;
+  background: #DCEEF7;
   color: #59636D;
   font-weight: 650;
   transition: all .2s ease;
