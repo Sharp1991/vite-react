@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import ShillongTimesPage from "./ShillongTimesPage";
+import { usePagedArticles } from "./hooks/usePagedArticles";
 
 type NewsItem = {
   id: string;
@@ -14,51 +15,46 @@ type NewsItem = {
 };
 
 export default function App() {
-  if (window.location.pathname === "/the-shillong-times") return <ShillongTimesPage />;
-  const [newsList, setNewsList] = useState<NewsItem[]>([]);
+  if (window.location.pathname === "/the-shillong-times") {
+    return <ShillongTimesPage />;
+  }
+  return <HomeFeed />;
+}
+
+function HomeFeed() {
   const [index, setIndex] = useState(0);
   const [startX, setStartX] = useState(0);
   const [direction, setDirection] = useState<"left" | "right">("left");
-  const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [refreshMessage, setRefreshMessage] = useState("");
   const [selectedLanguage, setSelectedLanguage] = useState<"en" | "kha">("en");
   const [selectedCategory, setSelectedCategory] = useState("all");
+  const {
+    items: newsList, categories, total, hasMore, loading, loadingMore,
+    error: feedError, loadMore, refresh: refreshFeed,
+  } = usePagedArticles<NewsItem>("/api/get-news", {
+    language: selectedLanguage,
+    category: selectedCategory,
+  }, 12);
   const [isCategoryOpen, setIsCategoryOpen] = useState(false);
 
   useEffect(() => {
-    async function fetchNews() {
-      try {
-        const res = await fetch("/api/get-news");
-        if (!res.ok) throw new Error("Failed to fetch news");
-        const data = await res.json();
-        setNewsList(Array.isArray(data) ? data : []);
-      } catch (err) {
-        console.error("Failed to fetch news", err);
-      } finally {
-        setLoading(false);
-      }
+    if (index >= newsList.length - 4 && hasMore && !loading && !loadingMore && newsList.length > 0) {
+      loadMore();
     }
+  }, [index, newsList.length, hasMore, loading, loadingMore, loadMore]);
 
-    fetchNews();
-  }, []);
+
 
   async function refreshNews() {
     if (isRefreshing) return;
-
     setIsRefreshing(true);
     setRefreshMessage("");
-
     try {
-      const response = await fetch("/api/get-news", { cache: "no-store" });
-      if (!response.ok) throw new Error("Failed to refresh news");
-
-      const result = await response.json();
-      const freshNews: NewsItem[] = Array.isArray(result) ? result : [];
-      const previousIds = new Set(newsList.map((item) => item.id));
-      const newCount = freshNews.filter((item) => !previousIds.has(item.id)).length;
-
-      setNewsList(freshNews);
+      const previousIds = new Set(newsList.map((item) => String(item.id)));
+      const freshNews = await refreshFeed();
+      if (!freshNews) throw new Error("Failed to refresh news");
+      const newCount = freshNews.filter((item) => !previousIds.has(String(item.id))).length;
       setIndex(0);
       setDirection("right");
       setRefreshMessage(newCount > 0 ? `${newCount} new` : "Up to date");
@@ -70,22 +66,7 @@ export default function App() {
     }
   }
 
-  const languageNews = newsList.filter(
-    (item) => item.language === selectedLanguage
-  );
-
-  const categories = Array.from(
-    new Set(
-      languageNews
-        .map((item) => item.category)
-        .filter((category): category is string => Boolean(category))
-    )
-  ).sort();
-
-  const filteredNews = languageNews.filter(
-    (item) => selectedCategory === "all" || item.category === selectedCategory
-  );
-
+  const filteredNews = newsList;
   const news = filteredNews[index];
 
   function changeLanguage(language: "en" | "kha") {
@@ -220,6 +201,8 @@ export default function App() {
 
         {loading ? (
           <div className="message">Loading KYLLANG...</div>
+        ) : feedError ? (
+          <div className="message">Unable to load news. Please refresh and try again.</div>
         ) : !news ? (
           <div className="message">
             No {selectedLanguage === "en" ? "English" : "Khasi"} news available yet.
@@ -278,7 +261,7 @@ export default function App() {
             </div>
 
             <div className="navigation">
-              <span>{index + 1} / {filteredNews.length}</span>
+              <span>{index + 1} / {total}</span>
               <span>SWIPE TO EXPLORE</span>
             </div>
           </>

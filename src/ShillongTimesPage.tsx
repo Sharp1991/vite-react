@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { usePagedArticles } from "./hooks/usePagedArticles";
 
 type Article = {
   id: string;
@@ -23,54 +24,37 @@ function formatDate(value: string) {
 }
 
 export default function ShillongTimesPage() {
-  const [articles, setArticles] = useState<Article[]>([]);
-  const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [refreshMessage, setRefreshMessage] = useState("");
-  const [error, setError] = useState("");
   const [category, setCategory] = useState("All");
+  const {
+    items: articles, categories: serverCategories, total, hasMore,
+    loading, loadingMore, error, loadMore, refresh: refreshArchive, retry,
+  } = usePagedArticles<Article>("/api/get-shillong-times", { category }, 20);
 
   useEffect(() => {
-    async function loadArticles() {
-      try {
-        const response = await fetch("/api/get-shillong-times");
-        if (!response.ok) throw new Error("Could not load articles");
+    const archive = document.querySelector(".archive");
+    if (!archive) return;
+    const checkScroll = () => {
+      const remaining = archive.scrollHeight - archive.scrollTop - archive.clientHeight;
+      if (remaining < 700 && hasMore && !loading && !loadingMore && articles.length > 0) loadMore();
+    };
+    archive.addEventListener("scroll", checkScroll, { passive: true });
+    checkScroll();
+    return () => archive.removeEventListener("scroll", checkScroll);
+  }, [articles.length, hasMore, loading, loadingMore, loadMore]);
 
-        const result = await response.json();
-        setArticles(Array.isArray(result.articles) ? result.articles : []);
-      } catch {
-        setError("Unable to load articles. Please try again.");
-      } finally {
-        setLoading(false);
-      }
-    }
 
-    loadArticles();
-  }, []);
 
   async function refreshArticles() {
     if (isRefreshing) return;
-
     setIsRefreshing(true);
     setRefreshMessage("");
-    setError("");
-
     try {
-      const response = await fetch("/api/get-shillong-times", {
-        cache: "no-store",
-      });
-      if (!response.ok) throw new Error("Could not refresh articles");
-
-      const result = await response.json();
-      const freshArticles: Article[] = Array.isArray(result.articles)
-        ? result.articles
-        : [];
-      const previousIds = new Set(articles.map((article) => article.id));
-      const newCount = freshArticles.filter(
-        (article) => !previousIds.has(article.id)
-      ).length;
-
-      setArticles(freshArticles);
+      const previousIds = new Set(articles.map((article) => String(article.id)));
+      const freshArticles = await refreshArchive();
+      if (!freshArticles) throw new Error("Could not refresh articles");
+      const newCount = freshArticles.filter((article) => !previousIds.has(String(article.id))).length;
       setRefreshMessage(newCount > 0 ? `${newCount} new` : "Up to date");
     } catch (err) {
       console.error("Failed to refresh archive", err);
@@ -80,19 +64,8 @@ export default function ShillongTimesPage() {
     }
   }
 
-  const categories = useMemo(() => {
-    const values = articles
-      .map((article) => article.category?.trim())
-      .filter((value): value is string => Boolean(value));
-
-    return ["All", ...Array.from(new Set(values)).sort()];
-  }, [articles]);
-
-  const filteredArticles = useMemo(() => {
-    return articles.filter((article) =>
-      category === "All" || article.category === category
-    );
-  }, [articles, category]);
+  const categories = ["All", ...serverCategories];
+  const filteredArticles = articles;
 
 
   return (
@@ -107,7 +80,7 @@ export default function ShillongTimesPage() {
       <section className="masthead">
         <h1>The Shillong <span>Times</span></h1>
         <div className="masthead-bottom">
-          <span>{articles.length.toLocaleString("en-IN")} ARTICLES</span>
+          <span>{total.toLocaleString("en-IN")} ARTICLES</span>
         </div>
 
         <nav className="categories" aria-label="Article categories">
@@ -136,14 +109,14 @@ export default function ShillongTimesPage() {
         {loading ? (
           <div className="status">Loading newspaper archive...</div>
         ) : error ? (
-          <div className="status error">{error}</div>
+          <div className="status error">{error} <button type="button" onClick={retry}>Retry</button></div>
         ) : filteredArticles.length === 0 ? (
           <div className="status">No articles found.</div>
         ) : (
           <>
             <div className="results-line">
               Showing {filteredArticles.length.toLocaleString("en-IN")} of{" "}
-              {articles.length.toLocaleString("en-IN")} articles
+              {total.toLocaleString("en-IN")} articles
             </div>
 
             <div className="stories-grid">
@@ -190,6 +163,7 @@ export default function ShillongTimesPage() {
                 </article>
               ))}
             </div>
+            {loadingMore && <div className="status" aria-live="polite">Loading more articles...</div>}
           </>
         )}
       </section>
