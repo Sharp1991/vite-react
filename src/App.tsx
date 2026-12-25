@@ -21,6 +21,8 @@ export default function App() {
   const [direction, setDirection] = useState<"left" | "right">("left");
   const [loading, setLoading] = useState(true);
   const [selectedLanguage, setSelectedLanguage] = useState<"en" | "kha">("en");
+  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [isCategoryOpen, setIsCategoryOpen] = useState(false);
 
   useEffect(() => {
     async function fetchNews() {
@@ -39,8 +41,20 @@ export default function App() {
     fetchNews();
   }, []);
 
-  const filteredNews = newsList.filter(
+  const languageNews = newsList.filter(
     (item) => item.language === selectedLanguage
+  );
+
+  const categories = Array.from(
+    new Set(
+      languageNews
+        .map((item) => item.category)
+        .filter((category): category is string => Boolean(category))
+    )
+  ).sort();
+
+  const filteredNews = languageNews.filter(
+    (item) => selectedCategory === "all" || item.category === selectedCategory
   );
 
   const news = filteredNews[index];
@@ -48,6 +62,7 @@ export default function App() {
   function changeLanguage(language: "en" | "kha") {
     if (language === selectedLanguage) return;
     setSelectedLanguage(language);
+    setSelectedCategory("all");
     setIndex(0);
     setDirection("left");
   }
@@ -120,8 +135,56 @@ export default function App() {
           </div>
         </section>
 
-        <div className="section-label">
-          {selectedLanguage === "en" ? "LATEST STORIES" : "KI KHUBOR BA MAN KA SNGI"}
+        <div className="section-heading-row">
+          <div className="section-label">
+            {selectedLanguage === "en" ? "LATEST STORIES" : "KI KHUBOR BA MAN KA SNGI"}
+          </div>
+
+          <div className="category-dropdown">
+            <button
+              type="button"
+              className="category-trigger"
+              aria-label="Filter news by category"
+              aria-expanded={isCategoryOpen}
+              onClick={() => setIsCategoryOpen((open) => !open)}
+            >
+              {selectedCategory === "all" ? "All news" : selectedCategory}
+              <span className="category-chevron">⌄</span>
+            </button>
+
+            {isCategoryOpen && (
+              <div className="category-menu">
+                <button
+                  type="button"
+                  className={selectedCategory === "all" ? "category-option active" : "category-option"}
+                  onClick={() => {
+                    setSelectedCategory("all");
+                    setIndex(0);
+                    setDirection("left");
+                    setIsCategoryOpen(false);
+                  }}
+                >
+                  All news
+                </button>
+
+                {categories.map((category) => (
+                  <button
+                    type="button"
+                    key={category}
+                    className={selectedCategory === category ? "category-option active" : "category-option"}
+                    onClick={() => {
+                      setSelectedCategory(category);
+                      setIndex(0);
+                      setDirection("left");
+                      setIsCategoryOpen(false);
+                    }}
+                  >
+                    {category}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
         {loading ? (
@@ -1283,6 +1346,92 @@ body {
   .summary { -webkit-line-clamp: 2; }
   .navigation { margin-top: 2px; }
 }
+
+
+        .section-heading-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          flex: 0 0 auto;
+          min-width: 0;
+          margin-bottom: 5px;
+        }
+
+        .section-heading-row .section-label {
+          margin: 0 2px;
+          min-width: 0;
+        }
+
+        .category-dropdown {
+          position: relative;
+          flex: 0 0 auto;
+          z-index: 20;
+        }
+
+        .category-trigger {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 7px;
+          max-width: 145px;
+          border: 1px solid #E9E3DA;
+          border-radius: 999px;
+          background: #FFFFFF;
+          color: #B94E32;
+          padding: 6px 11px;
+          font: inherit;
+          font-size: 10px;
+          font-weight: 700;
+          white-space: nowrap;
+          cursor: pointer;
+        }
+
+        .category-chevron {
+          font-size: 13px;
+          line-height: 10px;
+        }
+
+        .category-menu {
+          position: absolute;
+          top: calc(100% + 6px);
+          right: 0;
+          width: max-content;
+          min-width: 125px;
+          max-width: 190px;
+          max-height: 230px;
+          overflow-y: auto;
+          padding: 5px;
+          border: 1px solid #E9E3DA;
+          border-radius: 12px;
+          background: #FFFFFF;
+          box-shadow: 0 8px 24px rgba(35, 27, 20, 0.16);
+          z-index: 100;
+        }
+
+        .category-option {
+          display: block;
+          width: 100%;
+          border: 0;
+          border-radius: 7px;
+          background: transparent;
+          color: #39332F;
+          padding: 9px 10px;
+          text-align: left;
+          font: inherit;
+          font-size: 11px;
+          cursor: pointer;
+        }
+
+        .category-option.active {
+          background: #FCEDE7;
+          color: #B94E32;
+          font-weight: 700;
+        }
+
+        .category-option:active {
+          background: #F5E5DD;
+        }
 
       `}</style>
     </main>
