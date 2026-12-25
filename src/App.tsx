@@ -780,17 +780,17 @@ body {
 .publisher-chip {
   border: 1px solid var(--ky-line);
   border-radius: 999px;
-  background: #DCEEF7;
+  background: #C5E3F2;
   color: #59636D;
   font-weight: 650;
   transition: all .2s ease;
 }
 
 .publisher-chip.current {
-  background: var(--ky-rust);
-  color: white;
-  border-color: var(--ky-rust);
-  box-shadow: 0 3px 10px rgba(185,78,50,.18);
+  background: #C5E3F2;
+  color: #34566B;
+  border-color: #B5D7E8;
+  box-shadow: none;
 }
 
 .publisher-chip:not(.current):hover {
