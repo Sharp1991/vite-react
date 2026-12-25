@@ -4,9 +4,16 @@ import * as cheerio from "cheerio";
 import OpenAI from "openai";
 
 const SOURCE_URL = "https://unongsainhima.com";
-const SECTION_URL = `${SOURCE_URL}/topic/meghalaya/`;
+const CATEGORY_SECTIONS = [
+  { category: "Meghalaya", slug: "meghalaya" },
+  { category: "Regional", slug: "regional" },
+  { category: "National", slug: "national" },
+  { category: "International", slug: "international" },
+  { category: "Sports", slug: "sports" },
+  { category: "Entertainment", slug: "entertainment" },
+] as const;
 
-const MAX_ARTICLES = 25;
+const MAX_ARTICLES_PER_CATEGORY = 10;
 const MAX_TOTAL_ARTICLES = 25;
 const MAX_ARTICLE_AGE_HOURS = 40;
 const CONCURRENCY = 4;
@@ -349,11 +356,17 @@ async function extractArticleContent(
   };
 }
 
-async function scrapeSection(): Promise<Article[]> {
-  const response = await fetchWithRetry(SECTION_URL, 15000);
+async function scrapeSection(
+  section: (typeof CATEGORY_SECTIONS)[number],
+): Promise<Article[]> {
+  const sectionUrl = `${SOURCE_URL}/topic/${section.slug}/`;
+  const response = await fetchWithRetry(sectionUrl, 15000);
 
   if (!response) {
-    log("warn", "Failed to fetch Meghalaya topic page");
+    log("warn", "Failed to fetch category page", {
+      category: section.category,
+      url: sectionUrl,
+    });
     return [];
   }
 
@@ -362,9 +375,8 @@ async function scrapeSection(): Promise<Article[]> {
   const articles: Article[] = [];
   const seen = new Set<string>();
 
-  // Nongsain Hima listing cards use .post-list.
   $(".post-list").each((_, element) => {
-    if (articles.length >= MAX_ARTICLES) return false;
+    if (articles.length >= MAX_ARTICLES_PER_CATEGORY) return false;
 
     const card = $(element);
     const anchor = card.find(".post-content h3 a").first();
@@ -382,14 +394,12 @@ async function scrapeSection(): Promise<Article[]> {
       if (
         parsed.hostname !== "unongsainhima.com" &&
         parsed.hostname !== "www.unongsainhima.com"
-      )
-        return;
+      ) return;
 
       if (
         parsed.pathname.includes("/topic/") ||
         parsed.pathname.includes("/page/")
-      )
-        return;
+      ) return;
 
       parsed.hash = "";
       link = parsed.href;
@@ -403,13 +413,15 @@ async function scrapeSection(): Promise<Article[]> {
     articles.push({
       title,
       link,
-      category: "Meghalaya",
+      category: section.category,
       publishedAt: rawDate || undefined,
     });
   });
 
-  log("info", "Meghalaya topic page scraped", {
+  log("info", "Category page scraped", {
+    category: section.category,
     count: articles.length,
+    url: sectionUrl,
   });
 
   return articles;
@@ -575,7 +587,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     log("info", "Nongsain Hima scraper starting");
 
-    const candidates = await scrapeSection();
+    const sectionResults = await Promise.all(
+      CATEGORY_SECTIONS.map((section) => scrapeSection(section)),
+    );
+
+    const seenLinks = new Set<string>();
+    const candidates = sectionResults.flat().filter((article) => {
+      if (seenLinks.has(article.link)) return false;
+      seenLinks.add(article.link);
+      return true;
+    });
+
+    log("info", "All category pages scraped", {
+      categories: CATEGORY_SECTIONS.length,
+      candidates: candidates.length,
+      byCategory: Object.fromEntries(
+        CATEGORY_SECTIONS.map((section, index) => [
+          section.category,
+          sectionResults[index].length,
+        ]),
+      ),
+    });
 
     const evaluatedResults = await mapWithConcurrency(
       candidates,
