@@ -13,7 +13,7 @@ export default async function handler(req, res) {
       .select("*")
       .eq("is_featured", true)
       .order("published_at", { ascending: false })
-      .limit(50);
+      .limit(150);
 
     if (error) {
       return res.status(500).json({ error: error.message });
