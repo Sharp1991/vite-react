@@ -1401,8 +1401,8 @@ body {
 }
 
 .summary {
-  font-size: 12px;
-  line-height: 1.35;
+  font-size: 14px;
+  line-height: 1.45;
   -webkit-line-clamp: 3;
 }
 
