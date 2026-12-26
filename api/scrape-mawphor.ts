@@ -441,18 +441,18 @@ async function generateKhasiSummary(
 async function upsertArticle(
   supabase: ReturnType<typeof createClient>,
   article: Article,
-  summary: string,
   imageUrl: string | null
 ): Promise<"inserted" | "duplicate" | "error"> {
   const insertData = {
     title: article.title.substring(0, 250),
     link: article.link.substring(0, 400),
-    summary: summary.substring(0, 1500),
+    summary: "",
     image: imageUrl ? imageUrl.substring(0, 400) : null,
     source: "mawphor.com",
     category: article.category,
     language: "kha",
     published_at: article.publishedAt!,
+    is_featured: false,
   };
 
   const { error, count } = await supabase
@@ -488,6 +488,30 @@ async function upsertArticle(
   }
 
   return "inserted";
+}
+
+async function featureArticle(
+  supabase: ReturnType<typeof createClient>,
+  article: Article,
+  summary: string
+): Promise<boolean> {
+  const { error } = await supabase
+    .from("news")
+    .update({
+      summary: summary.substring(0, 1500),
+      is_featured: true,
+    })
+    .eq("link", article.link.substring(0, 400));
+
+  if (error) {
+    log("error", "Could not feature article", {
+      link: article.link,
+      error: error.message,
+    });
+    return false;
+  }
+
+  return true;
 }
 
 function sectionPriority(section: string): number {
@@ -536,7 +560,6 @@ export default async function handler(
     });
   }
 
-  const dryRun = req.query.dryRun === "true";
 
   const supabase = createClient(
     env.SUPABASE_URL,
@@ -629,10 +652,48 @@ export default async function handler(
     let inserted = 0;
     let duplicates = 0;
     let failed = 0;
-    let dryRunProcessed = 0;
+
+    // Save every eligible article before spending AI credits.
+    const persistenceResults = await mapWithConcurrency(
+      evaluated,
+      CONCURRENCY,
+      async item => {
+        try {
+          return {
+            link: item.article.link,
+            outcome: await upsertArticle(
+              supabase,
+              item.article,
+              item.imageUrl
+            ),
+          };
+        } catch (err: any) {
+          log("error", "Article database save failed", {
+            link: item.article.link,
+            error: err.message,
+          });
+          return { link: item.article.link, outcome: "error" as const };
+        }
+      }
+    );
+
+    const persistenceByLink = new Map(
+      persistenceResults.map(result => [result.link, result.outcome])
+    );
+
+    for (const result of persistenceResults) {
+      if (result.outcome === "inserted") inserted++;
+      else if (result.outcome === "duplicate") duplicates++;
+      else failed++;
+    }
+
+    // Only the top MAX_TOTAL_ARTICLES receive AI summaries.
+    const selectedForSummary = selected.filter(
+      item => persistenceByLink.get(item.article.link) !== "error"
+    );
 
     await mapWithConcurrency(
-      selected,
+      selectedForSummary,
       CONCURRENCY,
       async item => {
         try {
@@ -642,23 +703,15 @@ export default async function handler(
             env.OPENAI_API_KEY
           );
 
-          if (dryRun) {
-            dryRunProcessed++;
-            return;
-          }
-
-          const outcome = await upsertArticle(
+          const featured = await featureArticle(
             supabase,
             item.article,
-            summary,
-            item.imageUrl
+            summary
           );
 
-          if (outcome === "inserted") inserted++;
-          else if (outcome === "duplicate") duplicates++;
-          else failed++;
+          if (!featured) failed++;
         } catch (err: any) {
-          log("error", "Article processing failed", {
+          log("error", "Article summarization failed", {
             link: item.article.link,
             error: err.message,
           });
@@ -668,8 +721,6 @@ export default async function handler(
     );
 
     log("info", "Mawphor scraper complete", {
-      dryRun,
-      dryRunProcessed,
       candidates: candidates.length,
       relevant: evaluated.length,
       selected: selected.length,
@@ -680,8 +731,6 @@ export default async function handler(
 
     return res.status(200).json({
       success: true,
-      dry_run: dryRun,
-      dry_run_articles: dryRunProcessed,
       sections_scraped: SECTIONS.length,
       total_articles_found: candidates.length,
       total_relevant_articles: evaluated.length,
@@ -689,11 +738,9 @@ export default async function handler(
       inserted,
       duplicates,
       failed,
-      success_rate: dryRun
-        ? null
-        : selected.length
-          ? `${Math.round((inserted / selected.length) * 100)}%`
-          : "0%",
+      success_rate: evaluated.length
+        ? `${Math.round(((inserted + duplicates) / evaluated.length) * 100)}%`
+        : "0%",
     });
   } catch (err: any) {
     log("error", "Mawphor scraper crashed", {
