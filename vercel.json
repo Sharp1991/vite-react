@@ -82,5 +82,12 @@
       "source": "/(.*)",
       "destination": "/index.html"
     }
-  ]
+  ],
+  "functions": {
+    "api/get-news.ts": {
+      "regions": [
+        "bom1"
+      ]
+    }
+  }
 }
