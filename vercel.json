@@ -1,19 +1,79 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "schedules": {
-    "quick-news-daily-scrape": {
-      "schedule": "30 1,7,13 * * *",
+    "shillong-times-7am": {
       "path": "/api/scrape-news",
+      "schedule": "30 1 * * *",
       "requestMethod": "GET"
     },
-    "mawphor-khasi-daily-scrape": {
-      "schedule": "30 2,8,14 * * *",
+    "shillong-times-830am": {
+      "path": "/api/scrape-news",
+      "schedule": "0 3 * * *",
+      "requestMethod": "GET"
+    },
+    "shillong-times-1030am": {
+      "path": "/api/scrape-news",
+      "schedule": "0 5 * * *",
+      "requestMethod": "GET"
+    },
+    "shillong-times-1pm": {
+      "path": "/api/scrape-news",
+      "schedule": "30 7 * * *",
+      "requestMethod": "GET"
+    },
+    "shillong-times-7pm": {
+      "path": "/api/scrape-news",
+      "schedule": "30 13 * * *",
+      "requestMethod": "GET"
+    },
+    "mawphor-8am": {
       "path": "/api/scrape-mawphor",
+      "schedule": "30 2 * * *",
       "requestMethod": "GET"
     },
-    "nongsain-hima-khasi-daily-scrape": {
-      "schedule": "30 3,9,15 * * *",
+    "mawphor-920am": {
+      "path": "/api/scrape-mawphor",
+      "schedule": "50 3 * * *",
+      "requestMethod": "GET"
+    },
+    "mawphor-noon": {
+      "path": "/api/scrape-mawphor",
+      "schedule": "30 6 * * *",
+      "requestMethod": "GET"
+    },
+    "mawphor-2pm": {
+      "path": "/api/scrape-mawphor",
+      "schedule": "30 8 * * *",
+      "requestMethod": "GET"
+    },
+    "mawphor-8pm": {
+      "path": "/api/scrape-mawphor",
+      "schedule": "30 14 * * *",
+      "requestMethod": "GET"
+    },
+    "nongsain-7am": {
       "path": "/api/scrape-nongsainhima",
+      "schedule": "30 1 * * *",
+      "requestMethod": "GET"
+    },
+    "nongsain-9am": {
+      "path": "/api/scrape-nongsainhima",
+      "schedule": "30 3 * * *",
+      "requestMethod": "GET"
+    },
+    "nongsain-10am": {
+      "path": "/api/scrape-nongsainhima",
+      "schedule": "30 4 * * *",
+      "requestMethod": "GET"
+    },
+    "nongsain-3pm": {
+      "path": "/api/scrape-nongsainhima",
+      "schedule": "30 9 * * *",
+      "requestMethod": "GET"
+    },
+    "nongsain-9pm": {
+      "path": "/api/scrape-nongsainhima",
+      "schedule": "30 15 * * *",
       "requestMethod": "GET"
     }
   },
