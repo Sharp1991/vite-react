@@ -1211,10 +1211,11 @@ export default function NongsainHimaPage() {
 
         .publisher-brand-wordmark {
           display: block;
-          width: 150px;
+          width: 220px;
           height: auto;
-          max-height: 34px;
+          max-height: 50px;
           object-fit: contain;
+          object-position: left center;
         }
 
         .archive-footer {
