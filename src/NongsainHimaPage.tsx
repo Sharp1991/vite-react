@@ -78,6 +78,7 @@ export default function NongsainHimaPage() {
 
       <section className="masthead">
         <h1>U Nongsaiñ <span>Hima</span></h1>
+        <p className="masthead-description" aria-hidden="true"></p>
         <div className="masthead-bottom">
           <span>{total.toLocaleString("en-IN")} ARTICLES</span>
         </div>
@@ -252,6 +253,11 @@ export default function NongsainHimaPage() {
           color: #77786f;
           font-family: Georgia, serif;
           font-size: 16px;
+        }
+
+        .masthead-description {
+          min-height: 22px;
+          margin: 8px 0 0;
         }
 
         .masthead-bottom {
@@ -1134,14 +1140,14 @@ export default function NongsainHimaPage() {
 \n
         /* Compact publisher masthead */
         .masthead {
-          padding: 10px 0 12px;
+          padding: 24px 0 12px;
           text-align: left;
           border-bottom: 1px solid #E9E3DA;
         }
 
         .masthead h1 {
           margin: 0 0 8px;
-          font-size: clamp(27px, 6vw, 36px);
+          font-size: clamp(22px, 4.5vw, 26px);
           line-height: 1.1;
           letter-spacing: -1.2px;
         }
@@ -1167,12 +1173,12 @@ export default function NongsainHimaPage() {
 
         @media (max-width: 640px) {
           .masthead {
-            padding-top: 8px;
+            padding-top: 18px;
             padding-bottom: 10px;
           }
 
           .masthead h1 {
-            font-size: 29px;
+            font-size: 22px;
           }
 
           .archive {
@@ -1189,15 +1195,17 @@ export default function NongsainHimaPage() {
 
         .topbar {
           display: flex;
-          flex: 0 0 43px !important;
+          align-items: center;
+          flex: 0 0 auto !important;
           width: 100%;
-          height: 43px !important;
+          height: auto !important;
           min-height: 43px !important;
           margin: 0;
           padding: 2px 3px 5px;
           border: 0;
           background: transparent;
           backdrop-filter: none;
+          overflow: visible;
         }
 
         .back-link {
@@ -1211,6 +1219,7 @@ export default function NongsainHimaPage() {
 
         .publisher-brand-wordmark {
           display: block;
+          flex-shrink: 0;
           width: 220px;
           height: auto;
           max-height: 50px;
@@ -1261,7 +1270,6 @@ export default function NongsainHimaPage() {
         }
 
         .topbar {
-          flex: 0 0 54px;
           position: relative;
           z-index: 5;
           background: #FFF9F0;
