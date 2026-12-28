@@ -2,8 +2,8 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { createClient } from "@supabase/supabase-js";
 import OpenAI from "openai";
 
-import { runSource } from "./scraper/engine.js";
-import { createUrupangSource } from "./scraper/sources/urupang.js";
+import { runSource } from "../server/scraper/engine.js";
+import { createUrupangSource } from "../server/scraper/sources/urupang.js";
 
 function getEnv() {
   const SUPABASE_URL = process.env.SUPABASE_URL;
