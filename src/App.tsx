@@ -263,9 +263,6 @@ function HomeFeed() {
             <a className="publisher-chip" href="/nongsain-hima">
               Nongsain Hima
             </a>
-            <span className="publisher-chip upcoming" aria-disabled="true">
-              Mawphor
-            </span>
             <div className="language-switch" aria-label="Select language">
               <button
                 className={selectedLanguage === "en" ? "active" : ""}
