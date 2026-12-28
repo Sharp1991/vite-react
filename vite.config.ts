@@ -16,9 +16,9 @@ export default defineConfig({
 
       includeAssets: [
         'kyllang-icon.svg',
-        'kyllang-192.png',
-        'kyllang-512.png',
-        'kyllang-maskable-512.png',
+        'kyllang-192-v2.png',
+        'kyllang-512-v2.png',
+        'kyllang-maskable-512-v2.png',
         'news-fallback.svg',
       ],
 
@@ -37,19 +37,19 @@ export default defineConfig({
 
         icons: [
           {
-            src: '/kyllang-192.png',
+            src: '/kyllang-192-v2.png',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/kyllang-512.png',
+            src: '/kyllang-512-v2.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/kyllang-maskable-512.png',
+            src: '/kyllang-maskable-512-v2.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable',
