@@ -72,8 +72,7 @@ export default function ShillongTimesPage() {
     <main className="newspaper">
       <header className="topbar">
         <a className="back-link" href="/" aria-label="KYLLANG home">
-          <img className="publisher-brand-icon" src="/brand/kyllang-icon.png" alt="" aria-hidden="true" />
-          <span>KYLLANG<span className="brand-dot">.</span></span>
+          <img className="publisher-brand-wordmark" src="/brand/kyllang-logo-cropped.png" alt="KYLLANG — Meghalaya News and Stories" />
         </a>
       </header>
 
@@ -1210,11 +1209,12 @@ export default function ShillongTimesPage() {
           font-weight: 900;
         }
 
-        .publisher-brand-icon {
-          width: 28px;
-          height: 28px;
+        .publisher-brand-wordmark {
           display: block;
-          flex: 0 0 28px;
+          width: 150px;
+          height: auto;
+          max-height: 34px;
+          object-fit: contain;
         }
 
         .archive-footer {
