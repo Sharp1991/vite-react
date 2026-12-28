@@ -3,6 +3,11 @@ import ShillongTimesPage from "./ShillongTimesPage";
 import NongsainHimaPage from "./NongsainHimaPage";
 import { usePagedArticles } from "./hooks/usePagedArticles";
 
+type BeforeInstallPromptEvent = Event & {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
+};
+
 type NewsItem = {
   id: string;
   title: string;
@@ -41,6 +46,65 @@ function HomeFeed() {
     category: selectedCategory,
   }, 12);
   const [isCategoryOpen, setIsCategoryOpen] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [isInstalled, setIsInstalled] = useState(false);
+  const [showInstallHelp, setShowInstallHelp] = useState(false);
+  const [isIOS, setIsIOS] = useState(false);
+
+  useEffect(() => {
+    const standaloneQuery = window.matchMedia("(display-mode: standalone)");
+
+    const updateInstalled = () => {
+      const iosStandalone =
+        (navigator as Navigator & { standalone?: boolean }).standalone === true;
+      setIsInstalled(standaloneQuery.matches || iosStandalone);
+    };
+
+    const handleBeforeInstallPrompt = (event: Event) => {
+      event.preventDefault();
+      setInstallPrompt(event as BeforeInstallPromptEvent);
+    };
+
+    const handleAppInstalled = () => {
+      setIsInstalled(true);
+      setInstallPrompt(null);
+      setShowInstallHelp(false);
+    };
+
+    setIsIOS(
+      /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+    );
+
+    updateInstalled();
+    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+    window.addEventListener("appinstalled", handleAppInstalled);
+    standaloneQuery.addEventListener("change", updateInstalled);
+
+    return () => {
+      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+      window.removeEventListener("appinstalled", handleAppInstalled);
+      standaloneQuery.removeEventListener("change", updateInstalled);
+    };
+  }, []);
+
+  async function handleInstallClick() {
+    if (!installPrompt) {
+      setShowInstallHelp(true);
+      return;
+    }
+
+    try {
+      await installPrompt.prompt();
+      const choice = await installPrompt.userChoice;
+      if (choice.outcome === "accepted") {
+        setInstallPrompt(null);
+      }
+    } catch (error) {
+      console.error("KYLLANG installation prompt failed", error);
+      setShowInstallHelp(true);
+    }
+  }
 
   useEffect(() => {
     if (index >= newsList.length - 4 && hasMore && !loading && !loadingMore && newsList.length > 0) {
@@ -116,25 +180,55 @@ function HomeFeed() {
             <span className="brand-name">KYLLANG<span>.</span></span>
           </div>
 
-          <div className="language-switch" aria-label="Select language">
-            <button
-              className={selectedLanguage === "en" ? "active" : ""}
-              onClick={() => changeLanguage("en")}
-              aria-pressed={selectedLanguage === "en"}
-            >
-              English
-              <span className="language-news-label">NEWS</span>
-            </button>
-            <button
-              className={selectedLanguage === "kha" ? "active" : ""}
-              onClick={() => changeLanguage("kha")}
-              aria-pressed={selectedLanguage === "kha"}
-            >
-              Khasi
-              <span className="language-news-label">NEWS</span>
-            </button>
+          <div className="header-actions">
+            {!isInstalled && (
+              <button
+                type="button"
+                className="install-app-button"
+                onClick={handleInstallClick}
+                aria-label="Install App"
+                title="Install App"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v3h14v-3" />
+                </svg>
+                <span>Install App</span>
+              </button>
+            )}
+
+
           </div>
         </header>
+
+        {showInstallHelp && (
+          <div
+            className="install-help-backdrop"
+            onClick={() => setShowInstallHelp(false)}
+          >
+            <section
+              className="install-help-card"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="install-help-title"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <button
+                type="button"
+                className="install-help-close"
+                onClick={() => setShowInstallHelp(false)}
+                aria-label="Close"
+              >
+                ×
+              </button>
+              <h2 id="install-help-title">Install KYLLANG</h2>
+              <p>
+                {isIOS
+                  ? "Open the Share menu in Safari, then select 'Add to Home Screen'."
+                  : "Open your browser menu (⋮), then look for 'Install app' or 'Add to Home screen'."}
+              </p>
+            </section>
+          </div>
+        )}
 
         <section className="publisher-navigation">
           <div className="publisher-heading">
@@ -151,6 +245,24 @@ function HomeFeed() {
             <span className="publisher-chip upcoming" aria-disabled="true">
               Mawphor
             </span>
+            <div className="language-switch" aria-label="Select language">
+              <button
+                className={selectedLanguage === "en" ? "active" : ""}
+                onClick={() => changeLanguage("en")}
+                aria-pressed={selectedLanguage === "en"}
+              >
+                English
+                <span className="language-news-label">NEWS</span>
+              </button>
+              <button
+                className={selectedLanguage === "kha" ? "active" : ""}
+                onClick={() => changeLanguage("kha")}
+                aria-pressed={selectedLanguage === "kha"}
+              >
+                Khasi
+                <span className="language-news-label">NEWS</span>
+              </button>
+            </div>
           </div>
         </section>
 
@@ -620,6 +732,92 @@ function HomeFeed() {
 
           .summary {
             font-size: 14px;
+          }
+        }
+
+        .install-app-button {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 5px;
+          flex: 0 0 auto;
+          padding: 7px 10px;
+          border: 0;
+          border-radius: 8px;
+          background: #B94E32;
+          color: #FFFFFF;
+          font: inherit;
+          font-size: 10px;
+          font-weight: 800;
+          white-space: nowrap;
+          cursor: pointer;
+        }
+
+        .install-app-button svg {
+          width: 15px;
+          height: 15px;
+          fill: none;
+          stroke: currentColor;
+          stroke-width: 2;
+          stroke-linecap: round;
+          stroke-linejoin: round;
+        }
+
+        .install-help-backdrop {
+          position: fixed;
+          inset: 0;
+          z-index: 1000;
+          display: grid;
+          place-items: center;
+          padding: 20px;
+          background: rgba(25, 30, 34, .55);
+        }
+
+        .install-help-card {
+          position: relative;
+          width: 100%;
+          max-width: 340px;
+          padding: 25px 22px;
+          border: 1px solid #E9E3DA;
+          border-radius: 16px;
+          background: #FFF9F0;
+          color: #292B32;
+          box-shadow: 0 15px 45px rgba(0,0,0,.2);
+        }
+
+        .install-help-card h2 {
+          margin: 0 25px 12px 0;
+          font-size: 19px;
+        }
+
+        .install-help-card p {
+          margin: 0;
+          color: #626B74;
+          font-size: 14px;
+          line-height: 1.6;
+        }
+
+        .install-help-close {
+          position: absolute;
+          top: 10px;
+          right: 12px;
+          border: 0;
+          background: transparent;
+          color: #626B74;
+          font-size: 25px;
+          cursor: pointer;
+        }
+
+        @media (max-width: 380px) {
+          .install-app-button {
+            gap: 3px;
+            padding: 6px 7px;
+            font-size: 9px;
+          }
+
+          .install-app-button svg {
+            width: 13px;
+            height: 13px;
           }
         }
 
@@ -1577,6 +1775,65 @@ body {
 
         @keyframes kyRefreshSpin {
           to { transform: rotate(360deg); }
+        }
+
+
+        .header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          height: 64px;
+          min-height: 64px;
+          flex-basis: 64px;
+        }
+
+        .header-actions {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-end;
+          justify-content: center;
+          gap: 4px;
+          flex: 0 0 auto;
+        }
+
+        .header-actions .install-app-button {
+          min-height: 34px;
+          padding: 8px 13px;
+          gap: 7px;
+          font-size: 12px;
+          border-radius: 9px;
+        }
+
+        .header-actions .install-app-button svg {
+          width: 17px;
+          height: 17px;
+        }
+
+        .header-actions .language-switch {
+          display: flex;
+          align-items: center;
+        }
+
+        @media (max-height: 680px) {
+          .header {
+            height: 64px;
+            min-height: 64px;
+            flex-basis: 64px;
+          }
+        }
+
+
+        .publisher-list {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 5px;
+        }
+
+        .publisher-list .language-switch {
+          display: flex;
+          flex: 0 0 auto;
+          margin-left: auto;
         }
 
       `}</style>
