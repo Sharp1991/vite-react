@@ -15,7 +15,6 @@ export default defineConfig({
       injectRegister: 'auto',
 
       includeAssets: [
-        'kyllang-icon.svg',
         'kyllang-192-v2.png',
         'kyllang-512-v2.png',
         'kyllang-maskable-512-v2.png',
