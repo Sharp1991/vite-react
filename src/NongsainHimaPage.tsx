@@ -72,7 +72,7 @@ export default function NongsainHimaPage() {
     <main className="newspaper">
       <header className="topbar">
         <a className="back-link" href="/" aria-label="KYLLANG home">
-          <img className="publisher-brand-icon" src="/kyllang-icon.svg" alt="" aria-hidden="true" />
+          <img className="publisher-brand-icon" src="/brand/kyllang-icon.png" alt="" aria-hidden="true" />
           <span>KYLLANG<span className="brand-dot">.</span></span>
         </a>
       </header>

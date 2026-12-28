@@ -176,8 +176,11 @@ function HomeFeed() {
       <div className="page">
         <header className="header">
           <div className="brand">
-            <img src="/kyllang-icon.svg" alt="" aria-hidden="true" />
-            <span className="brand-name">KYLLANG<span>.</span></span>
+            <img
+              className="brand-wordmark"
+              src="/brand/kyllang-logo-cropped.png"
+              alt="KYLLANG — Meghalaya News and Stories"
+            />
           </div>
 
           <div className="header-actions">
@@ -1180,11 +1183,13 @@ a:focus-visible {
   letter-spacing: -1.2px;
 }
 
-.brand img {
+.brand-wordmark {
   display: block;
-  width: 31px;
-  height: 31px;
-  flex: 0 0 31px;
+  width: 220px;
+  height: auto;
+  max-height: 50px;
+  object-fit: contain;
+  object-position: left center;
 }
 
 .brand-name {
