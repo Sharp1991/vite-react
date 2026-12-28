@@ -75,6 +75,36 @@
       "path": "/api/scrape-nongsainhima",
       "schedule": "30 15 * * *",
       "requestMethod": "GET"
+    },
+    "urupang-6am": {
+      "path": "/api/scrape-urupang",
+      "schedule": "0 6 * * *",
+      "timezone": "Asia/Kolkata",
+      "requestMethod": "GET"
+    },
+    "urupang-1115am": {
+      "path": "/api/scrape-urupang",
+      "schedule": "15 11 * * *",
+      "timezone": "Asia/Kolkata",
+      "requestMethod": "GET"
+    },
+    "urupang-330pm": {
+      "path": "/api/scrape-urupang",
+      "schedule": "30 15 * * *",
+      "timezone": "Asia/Kolkata",
+      "requestMethod": "GET"
+    },
+    "urupang-5pm": {
+      "path": "/api/scrape-urupang",
+      "schedule": "0 17 * * *",
+      "timezone": "Asia/Kolkata",
+      "requestMethod": "GET"
+    },
+    "urupang-630pm": {
+      "path": "/api/scrape-urupang",
+      "schedule": "30 18 * * *",
+      "timezone": "Asia/Kolkata",
+      "requestMethod": "GET"
     }
   },
   "rewrites": [
