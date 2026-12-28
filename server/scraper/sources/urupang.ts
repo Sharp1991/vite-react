@@ -145,7 +145,15 @@ export function createUrupangSource(
     async discover() {
       const response = await fetchWithRetry(
         CATEGORY_URL,
-        20000
+        20000,
+        2,
+        {
+          headers: {
+            "Accept-Language": "en-US,en;q=0.9,hi;q=0.7",
+            "Referer": "https://www.urupang.com/",
+            "Cache-Control": "no-cache",
+          },
+        }
       );
 
       if (!response) {
@@ -201,7 +209,15 @@ export function createUrupangSource(
     async extract(candidate) {
       const response = await fetchWithRetry(
         candidate.link,
-        20000
+        20000,
+        2,
+        {
+          headers: {
+            "Accept-Language": "en-US,en;q=0.9,hi;q=0.7",
+            "Referer": "https://www.urupang.com/category/khubor/",
+            "Cache-Control": "no-cache",
+          },
+        }
       );
 
       if (!response) return null;
