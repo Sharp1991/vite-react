@@ -8,6 +8,16 @@ type BeforeInstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 };
 
+let deferredInstallPrompt: BeforeInstallPromptEvent | null = null;
+
+if (typeof window !== "undefined") {
+  window.addEventListener("beforeinstallprompt", (event: Event) => {
+    event.preventDefault();
+    deferredInstallPrompt = event as BeforeInstallPromptEvent;
+    window.dispatchEvent(new Event("kyllang-installprompt"));
+  });
+}
+
 type NewsItem = {
   id: string;
   title: string;
@@ -46,7 +56,9 @@ function HomeFeed() {
     category: selectedCategory,
   }, 12);
   const [isCategoryOpen, setIsCategoryOpen] = useState(false);
-  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(
+    deferredInstallPrompt
+  );
   const [isInstalled, setIsInstalled] = useState(false);
   const [showInstallHelp, setShowInstallHelp] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
@@ -60,12 +72,12 @@ function HomeFeed() {
       setIsInstalled(standaloneQuery.matches || iosStandalone);
     };
 
-    const handleBeforeInstallPrompt = (event: Event) => {
-      event.preventDefault();
-      setInstallPrompt(event as BeforeInstallPromptEvent);
+    const handleInstallPromptAvailable = () => {
+      setInstallPrompt(deferredInstallPrompt);
     };
 
     const handleAppInstalled = () => {
+      deferredInstallPrompt = null;
       setIsInstalled(true);
       setInstallPrompt(null);
       setShowInstallHelp(false);
@@ -77,12 +89,15 @@ function HomeFeed() {
     );
 
     updateInstalled();
-    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+    if (deferredInstallPrompt) {
+      setInstallPrompt(deferredInstallPrompt);
+    }
+    window.addEventListener("kyllang-installprompt", handleInstallPromptAvailable);
     window.addEventListener("appinstalled", handleAppInstalled);
     standaloneQuery.addEventListener("change", updateInstalled);
 
     return () => {
-      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+      window.removeEventListener("kyllang-installprompt", handleInstallPromptAvailable);
       window.removeEventListener("appinstalled", handleAppInstalled);
       standaloneQuery.removeEventListener("change", updateInstalled);
     };
@@ -95,9 +110,12 @@ function HomeFeed() {
     }
 
     try {
-      await installPrompt.prompt();
-      const choice = await installPrompt.userChoice;
-      if (choice.outcome === "accepted") {
+      const promptEvent = installPrompt;
+      setInstallPrompt(null);
+      deferredInstallPrompt = null;
+      await promptEvent.prompt();
+      const choice = await promptEvent.userChoice;
+      if (choice.outcome === "dismissed") {
         setInstallPrompt(null);
       }
     } catch (error) {
