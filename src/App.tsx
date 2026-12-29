@@ -81,6 +81,7 @@ function HomeFeed() {
   }, 12);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
   const [announcementsLoading, setAnnouncementsLoading] = useState(true);
+  const [announcementShuffleSeed, setAnnouncementShuffleSeed] = useState(() => Math.random());
 
   useEffect(() => {
     async function loadAnnouncements() {
@@ -192,6 +193,7 @@ function HomeFeed() {
       if (!freshNews) throw new Error("Failed to refresh news");
       const newCount = freshNews.filter((item) => !previousIds.has(String(item.id))).length;
       setIndex(0);
+      setAnnouncementShuffleSeed(Math.random());
       setDirection("right");
       setRefreshMessage(newCount > 0 ? `${newCount} new` : "Up to date");
     } catch (err) {
@@ -212,15 +214,58 @@ function HomeFeed() {
       feedItems.push({ type: "announcement", item });
     });
   } else {
-    newsList.forEach((item, i) => {
-      feedItems.push({ type: "news", item });
+    const initialNews = newsList.slice(0, 12);
+    const remainingNews = newsList.slice(12);
 
-      if (selectedCategory === "all" && (i + 1) % 6 === 0) {
-        const announcement = announcements[Math.floor(i / 6)];
-        if (announcement) {
-          feedItems.push({ type: "announcement", item: announcement });
-        }
+    initialNews.forEach((item) => {
+      feedItems.push({ type: "news", item });
+    });
+
+    if (selectedCategory === "all" && announcements.length > 0) {
+      let randomState = Math.floor(announcementShuffleSeed * 2147483647) || 1;
+      const random = () => {
+        randomState = (randomState * 48271) % 2147483647;
+        return randomState / 2147483647;
+      };
+
+      const shuffledAnnouncements = [...announcements];
+
+      for (let i = shuffledAnnouncements.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [shuffledAnnouncements[i], shuffledAnnouncements[j]] = [
+          shuffledAnnouncements[j],
+          shuffledAnnouncements[i],
+        ];
       }
+
+      shuffledAnnouncements.forEach((item) => {
+        const validPositions: number[] = [];
+
+        for (let position = 0; position <= feedItems.length; position++) {
+          let before = 0;
+          for (let i = position - 1; i >= 0 && feedItems[i].type === "announcement"; i--) {
+            before++;
+          }
+
+          let after = 0;
+          for (let i = position; i < feedItems.length && feedItems[i].type === "announcement"; i++) {
+            after++;
+          }
+
+          if (before + 1 + after <= 2) {
+            validPositions.push(position);
+          }
+        }
+
+        if (validPositions.length > 0) {
+          const position = validPositions[Math.floor(random() * validPositions.length)];
+          feedItems.splice(position, 0, { type: "announcement", item });
+        }
+      });
+    }
+
+    remainingNews.forEach((item) => {
+      feedItems.push({ type: "news", item });
     });
   }
 
@@ -232,6 +277,7 @@ function HomeFeed() {
     if (language === selectedLanguage) return;
     setSelectedLanguage(language);
     setSelectedCategory("all");
+    setAnnouncementShuffleSeed(Math.random());
     setIndex(0);
     setDirection("left");
   }
@@ -385,6 +431,7 @@ function HomeFeed() {
                   className={selectedCategory === "all" ? "category-option active" : "category-option"}
                   onClick={() => {
                     setSelectedCategory("all");
+                    setAnnouncementShuffleSeed(Math.random());
                     setIndex(0);
                     setDirection("left");
                     setIsCategoryOpen(false);
@@ -400,6 +447,7 @@ function HomeFeed() {
                     className={selectedCategory === category ? "category-option active" : "category-option"}
                     onClick={() => {
                       setSelectedCategory(category);
+                      setAnnouncementShuffleSeed(Math.random());
                       setIndex(0);
                       setDirection("left");
                       setIsCategoryOpen(false);
