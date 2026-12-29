@@ -368,7 +368,7 @@ export default function KyllangPage() {
                 const expanded = expandedPostId === item.id;
 
                 return (
-                  <article className="story-card" key={item.id}>
+                  <article className={`story-card${expanded ? " expanded" : ""}`} key={item.id}>
                     <div className="story-image">
                       <img
                         src={item.image_url || "/news-fallback.svg"}
@@ -842,6 +842,74 @@ export default function KyllangPage() {
           overflow-y: auto;
           overscroll-behavior: contain;
           -webkit-overflow-scrolling: touch;
+        }
+
+        /* Expanded article reading layout */
+        .story-card.expanded {
+          grid-column: 1 / -1;
+          display: block;
+          width: 100%;
+        }
+
+        .story-card.expanded .story-image {
+          width: 100%;
+          aspect-ratio: 16 / 9;
+          min-height: 0;
+        }
+
+        .story-card.expanded .story-body {
+          padding: 20px;
+        }
+
+        .story-card.expanded h3 {
+          font-size: clamp(22px, 3vw, 30px);
+          line-height: 1.3;
+          letter-spacing: -.035em;
+          margin-top: 14px;
+        }
+
+        .story-card.expanded .card-read {
+          margin-top: 18px;
+        }
+
+        .story-card.expanded .expanded-story {
+          max-width: 760px;
+          margin-top: 20px;
+          padding-top: 18px;
+        }
+
+        .story-card.expanded .expanded-story p {
+          color: #343943;
+          font-size: 17px;
+          line-height: 1.75;
+          margin: 0 0 18px;
+          overflow-wrap: anywhere;
+        }
+
+        .story-card.expanded .expanded-story .detail-note {
+          font-size: 12px !important;
+          line-height: 1.6;
+          margin-top: 18px;
+        }
+
+        @media (max-width: 760px) {
+          .story-card.expanded {
+            display: block;
+          }
+
+          .story-card.expanded .story-body {
+            padding: 18px;
+          }
+
+          .story-card.expanded h3 {
+            font-size: 23px;
+            line-height: 1.35;
+          }
+
+          .story-card.expanded .expanded-story p {
+            font-size: 17px;
+            line-height: 1.75;
+          }
         }
       `}</style>
     </main>
