@@ -6,7 +6,7 @@ import OpenAI from "openai";
 const SOURCE_URL = "https://mawphor.com";
 const MAX_ARTICLES_PER_SECTION = 25;
 const MAX_TOTAL_ARTICLES = 40;
-const MAX_ARTICLE_AGE_HOURS = 240;
+const MAX_ARTICLE_AGE_HOURS = 24;
 const CONCURRENCY = 4;
 const MAX_RETRIES = 2;
 
