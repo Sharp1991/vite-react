@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import ShillongTimesPage from "./ShillongTimesPage";
 import NongsainHimaPage from "./NongsainHimaPage";
 import { usePagedArticles } from "./hooks/usePagedArticles";
+import { supabase } from "./lib/supabase";
 
 const KyllangPage = lazy(() => import("./KyllangPage"));
 
@@ -30,6 +31,16 @@ type NewsItem = {
   published_at: string;
   category?: string;
   language: "en" | "kha";
+};
+
+type AnnouncementItem = {
+  id: string;
+  title: string;
+  image_url: string;
+  category: string;
+  published_at: string;
+  expires_at: string | null;
+  link_url: string | null;
 };
 
 export default function App() {
@@ -62,12 +73,38 @@ function HomeFeed() {
   const [selectedLanguage, setSelectedLanguage] = useState<"en" | "kha">("en");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const {
-    items: newsList, categories, total, hasMore, loading, loadingMore,
+    items: newsList, categories, hasMore, loading, loadingMore,
     error: feedError, loadMore, refresh: refreshFeed,
   } = usePagedArticles<NewsItem>("/api/get-news", {
     language: selectedLanguage,
-    category: selectedCategory,
+    category: selectedCategory === "Announcements" ? "all" : selectedCategory,
   }, 12);
+  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
+  const [announcementsLoading, setAnnouncementsLoading] = useState(true);
+
+  useEffect(() => {
+    async function loadAnnouncements() {
+      try {
+        const { data, error } = await supabase
+          .from("kyllang_announcements")
+          .select("id, title, image_url, category, published_at, expires_at, link_url")
+          .eq("status", "published")
+          .order("published_at", { ascending: false });
+
+        if (error) {
+          console.error("Failed to load announcements:", error);
+          return;
+        }
+
+        setAnnouncements(data ?? []);
+      } finally {
+        setAnnouncementsLoading(false);
+      }
+    }
+
+    loadAnnouncements();
+  }, []);
+
   const [isCategoryOpen, setIsCategoryOpen] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(
     deferredInstallPrompt
@@ -165,8 +202,31 @@ function HomeFeed() {
     }
   }
 
-  const filteredNews = newsList;
-  const news = filteredNews[index];
+  const feedItems: Array<
+    { type: "news"; item: NewsItem } |
+    { type: "announcement"; item: AnnouncementItem }
+  > = [];
+
+  if (selectedCategory === "Announcements") {
+    announcements.forEach((item) => {
+      feedItems.push({ type: "announcement", item });
+    });
+  } else {
+    newsList.forEach((item, i) => {
+      feedItems.push({ type: "news", item });
+
+      if (selectedCategory === "all" && (i + 1) % 6 === 0) {
+        const announcement = announcements[Math.floor(i / 6)];
+        if (announcement) {
+          feedItems.push({ type: "announcement", item: announcement });
+        }
+      }
+    });
+  }
+
+  const currentCard = feedItems[index];
+  const news = currentCard?.type === "news" ? currentCard.item : undefined;
+  const announcement = currentCard?.type === "announcement" ? currentCard.item : undefined;
 
   function changeLanguage(language: "en" | "kha") {
     if (language === selectedLanguage) return;
@@ -184,7 +244,7 @@ function HomeFeed() {
     const endX = e.changedTouches[0].clientX;
     const diff = startX - endX;
 
-    if (diff > 60 && index < filteredNews.length - 1) {
+    if (diff > 60 && index < feedItems.length - 1) {
       setDirection("left");
       setIndex((current) => current + 1);
     }
@@ -195,9 +255,10 @@ function HomeFeed() {
     }
   }
 
-  const dateLabel = news?.published_at
-    ? new Date(news.published_at).toLocaleDateString(
-        selectedLanguage === "en" ? "en-IN" : "en-IN",
+  const currentPublishedAt = news?.published_at ?? announcement?.published_at;
+  const dateLabel = currentPublishedAt
+    ? new Date(currentPublishedAt).toLocaleDateString(
+        "en-IN",
         { day: "numeric", month: "short", year: "numeric" }
       )
     : "";
@@ -352,77 +413,94 @@ function HomeFeed() {
           </div>
         </div>
 
-        {loading ? (
-          <div className="message">Loading KYLLANG...</div>
-        ) : feedError ? (
+        {(selectedCategory === "Announcements" ? announcementsLoading : loading) ? (
+          <div className="message">Loading...</div>
+        ) : selectedCategory !== "Announcements" && feedError ? (
           <div className="message">Unable to load news. Please refresh and try again.</div>
-        ) : !news ? (
+        ) : !currentCard ? (
           <div className="message">
-            No {selectedLanguage === "en" ? "English" : "Khasi"} news available yet.
+            {selectedCategory === "Announcements"
+              ? "No announcements available yet."
+              : `No ${selectedLanguage === "en" ? "English" : "Khasi"} news available yet.`}
           </div>
         ) : (
           <>
             <div
-              className="news-card"
+              className={`news-card ${announcement ? "announcement-card" : ""}`}
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
             >
-              <div
-                key={news.id}
-                className={`card-content ${direction === "left" ? "slide-left" : "slide-right"}`}
-              >
-                <div className="image-container">
-                  <img
-                    src={news.image || "/news-fallback.svg"}
-                    alt={news.title}
-                    onError={(e) => {
-                      const img = e.currentTarget;
-                      if (!img.src.endsWith("/news-fallback.svg")) {
-                        img.src = "/news-fallback.svg";
-                      }
-                    }}
-                  />
+              {announcement ? (
+                <div
+                  key={announcement.id}
+                  className={`card-content ${direction === "left" ? "slide-left" : "slide-right"}`}
+                >
+                  <div className="announcement-image-container">
+                    <img src={announcement.image_url} alt={announcement.title} />
+                  </div>
+                  <div className="metadata">
+                    <span className="source">Announcements</span>
+                    <span>{dateLabel}</span>
+                  </div>
+                  <div className="announcement-content">
+                    <div className="category">{announcement.category}</div>
+                    <h1 className="headline">{announcement.title}</h1>
+                    {announcement.link_url && (
+                      <a
+                        className="article-link"
+                        href={announcement.link_url}
+                        target={announcement.link_url.startsWith("/") ? undefined : "_blank"}
+                        rel={announcement.link_url.startsWith("/") ? undefined : "noopener noreferrer"}
+                      >
+                        {announcement.link_url.startsWith("/") ? "Learn More" : "Visit Website"}
+                        <span>→</span>
+                      </a>
+                    )}
+                  </div>
                 </div>
+              ) : news ? (
+                <div
+                  key={news.id}
+                  className={`card-content ${direction === "left" ? "slide-left" : "slide-right"}`}
+                >
+                  <div className="image-container">
+                    <img
+                      src={news.image || "/news-fallback.svg"}
+                      alt={news.title}
+                      onError={(e) => {
+                        const img = e.currentTarget;
+                        if (!img.src.endsWith("/news-fallback.svg")) {
+                          img.src = "/news-fallback.svg";
+                        }
+                      }}
+                    />
+                  </div>
 
-                <div className="metadata">
-                  <span className="source">{news.source}</span>
-                  <span>{dateLabel}</span>
+                  <div className="metadata">
+                    <span className="source">{news.source}</span>
+                    <span>{dateLabel}</span>
+                  </div>
+
+                  <div className="article-content">
+                    {news.category && <div className="category">{news.category}</div>}
+                    <h1 className="headline">{news.title}</h1>
+                    <p className="summary">{news.summary}</p>
+                    <a
+                      className="article-link"
+                      href={news.source === "Kyllang News" ? `/kyllang/news-${news.id}` : news.link}
+                      target={news.source === "Kyllang News" ? undefined : "_blank"}
+                      rel={news.source === "Kyllang News" ? undefined : "noopener noreferrer"}
+                    >
+                      {selectedLanguage === "en" ? "Read full article" : "Pule ia ka khubor baroh"}
+                      <span>→</span>
+                    </a>
+                  </div>
                 </div>
-
-                <div className="article-content">
-                  {news.category && (
-                    <div className="category">{news.category}</div>
-                  )}
-
-                  <h1 className="headline">{news.title}</h1>
-
-                  <p className="summary">{news.summary}</p>
-
-                  <a
-                    className="article-link"
-                    href={
-                      news.source === "Kyllang News"
-                        ? `/kyllang/news-${news.id}`
-                        : news.link
-                    }
-                    target={news.source === "Kyllang News" ? undefined : "_blank"}
-                    rel={
-                      news.source === "Kyllang News"
-                        ? undefined
-                        : "noopener noreferrer"
-                    }
-                  >
-                    {selectedLanguage === "en"
-                      ? "Read full article"
-                      : "Pule ia ka khubor baroh"} 
-                    <span>→</span>
-                  </a>
-                </div>
-              </div>
+              ) : null}
             </div>
 
             <div className="navigation">
-              <span>{index + 1} / {total}</span>
+              <span>{index + 1} / {feedItems.length}</span>
               <span>SWIPE TO EXPLORE</span>
             </div>
           </>
@@ -1884,6 +1962,40 @@ body {
           display: flex;
           flex: 0 0 auto;
           margin-left: auto;
+        }
+
+
+        /* Announcement poster card */
+        .news-card.announcement-card .card-content {
+          display: flex;
+          flex-direction: column;
+          height: 100%;
+          min-height: 0;
+        }
+
+        .announcement-image-container {
+          flex: 1 1 0;
+          min-height: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          overflow: hidden;
+          padding: 6px;
+          background: #F5F2EC;
+        }
+
+        .announcement-image-container img {
+          display: block;
+          width: 100%;
+          height: 100%;
+          object-fit: contain;
+        }
+
+        .announcement-content {
+          flex: 0 0 auto;
+          max-height: 32%;
+          overflow-y: auto;
+          padding: 8px 12px;
         }
 
       `}</style>
