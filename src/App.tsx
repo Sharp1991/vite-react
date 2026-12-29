@@ -276,6 +276,9 @@ function HomeFeed() {
             <a className="publisher-chip" href="/nongsain-hima">
               Nongsain Hima
             </a>
+            <a className="publisher-chip kyllang-chip" href="/kyllang">
+              Kyllang
+            </a>
             <div className="language-switch" aria-label="Select language">
               <button
                 className={selectedLanguage === "en" ? "active" : ""}
@@ -1028,6 +1031,12 @@ body {
   color: #34566B;
   border-color: #B5D7E8;
   box-shadow: none;
+}
+
+.publisher-chip.kyllang-chip {
+  background: #F3E8C9;
+  color: #80601D;
+  border-color: #C5A04A;
 }
 
 .publisher-chip:not(.current):hover {
