@@ -397,9 +397,17 @@ function HomeFeed() {
 
                   <a
                     className="article-link"
-                    href={news.link}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    href={
+                      news.source === "Kyllang News"
+                        ? `/kyllang/news-${news.id}`
+                        : news.link
+                    }
+                    target={news.source === "Kyllang News" ? undefined : "_blank"}
+                    rel={
+                      news.source === "Kyllang News"
+                        ? undefined
+                        : "noopener noreferrer"
+                    }
                   >
                     {selectedLanguage === "en"
                       ? "Read full article"

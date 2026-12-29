@@ -1,5 +1,20 @@
 import { useEffect, useState } from "react";
-import { supabase } from "./lib/supabase";
+import { createClient } from "@supabase/supabase-js";
+
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+
+const supabase =
+  supabaseUrl && supabaseAnonKey
+    ? (() => {
+        try {
+          return createClient(supabaseUrl, supabaseAnonKey);
+        } catch (error) {
+          console.error("Kyllang Supabase setup failed:", error);
+          return null;
+        }
+      })()
+    : null;
 
 type KyllangPost = {
   id: string;
@@ -89,28 +104,115 @@ export default function KyllangPage() {
       setLoading(true);
       setError("");
 
-      const query = supabase
-        .from("kyllang_posts")
-        .select(
-          "id,slug,title,summary,image_url,category,content_type,source_name,editorial_note,verification_status,published_at"
-        )
-        .eq("status", "published");
-
-      const { data, error: queryError } = slug
-        ? await query.eq("slug", slug).maybeSingle()
-        : await query.order("published_at", { ascending: false });
-
-      if (!active) return;
-
-      if (queryError) {
-        setError("Unable to load Kyllang posts. Please try again later.");
-      } else if (slug) {
-        setPost((data as KyllangPost | null) ?? null);
-      } else {
-        setPosts((data as KyllangPost[]) ?? []);
+      if (!supabase) {
+        setError("Kyllang database is not configured.");
+        setLoading(false);
+        return;
       }
 
-      setLoading(false);
+      try {
+        if (slug?.startsWith("news-")) {
+          const newsId = slug.slice(5);
+
+          const { data, error: queryError } = await supabase
+            .from("news")
+            .select("id,title,summary,image,source,published_at,category")
+            .eq("id", newsId)
+            .eq("source", "Kyllang News")
+            .maybeSingle();
+
+          if (!active) return;
+
+          if (queryError) {
+            setError("Unable to load this Kyllang article. Please try again later.");
+          } else if (data) {
+            setPost({
+              id: String(data.id),
+              slug: `news-${data.id}`,
+              title: data.title,
+              summary: data.summary,
+              image_url: data.image ?? null,
+              category: data.category ?? "News",
+              content_type: "news",
+              source_name: data.source ?? "Kyllang News",
+              editorial_note: null,
+              verification_status: "not_applicable",
+              published_at: data.published_at,
+            });
+          } else {
+            setPost(null);
+          }
+        } else if (slug) {
+          const { data, error: queryError } = await supabase
+            .from("kyllang_posts")
+            .select(
+              "id,slug,title,summary,image_url,category,content_type,source_name,editorial_note,verification_status,published_at"
+            )
+            .eq("status", "published")
+            .eq("slug", slug)
+            .maybeSingle();
+
+          if (!active) return;
+
+          if (queryError) {
+            setError("Unable to load Kyllang posts. Please try again later.");
+          } else {
+            setPost((data as KyllangPost | null) ?? null);
+          }
+        } else {
+          const [postsResult, newsResult] = await Promise.all([
+            supabase
+              .from("kyllang_posts")
+              .select(
+                "id,slug,title,summary,image_url,category,content_type,source_name,editorial_note,verification_status,published_at"
+              )
+              .eq("status", "published")
+              .order("published_at", { ascending: false }),
+            supabase
+              .from("news")
+              .select("id,title,summary,image,source,published_at,category")
+              .eq("source", "Kyllang News")
+              .order("published_at", { ascending: false }),
+          ]);
+
+          if (!active) return;
+
+          if (postsResult.error || newsResult.error) {
+            setError("Unable to load Kyllang posts. Please try again later.");
+          } else {
+            const existingPosts = (postsResult.data ?? []) as KyllangPost[];
+
+            const kyllangNews: KyllangPost[] = (newsResult.data ?? []).map((item) => ({
+              id: String(item.id),
+              slug: `news-${item.id}`,
+              title: item.title,
+              summary: item.summary,
+              image_url: item.image ?? null,
+              category: item.category ?? "News",
+              content_type: "news",
+              source_name: item.source ?? "Kyllang News",
+              editorial_note: null,
+              verification_status: "not_applicable",
+              published_at: item.published_at,
+            }));
+
+            setPosts(
+              [...existingPosts, ...kyllangNews].sort(
+                (x, y) =>
+                  new Date(y.published_at ?? 0).getTime() -
+                  new Date(x.published_at ?? 0).getTime()
+              )
+            );
+          }
+        }
+      } catch (loadError) {
+        console.error("Kyllang posts request failed:", loadError);
+        if (active) {
+          setError("Unable to load Kyllang posts. Please try again later.");
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
     }
 
     void load();
