@@ -96,6 +96,8 @@ export default function KyllangPage() {
   const [post, setPost] = useState<KyllangPost | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [expandedPostId, setExpandedPostId] = useState<string | null>(null);
+  const [category, setCategory] = useState("All");
 
   useEffect(() => {
     let active = true;
@@ -265,215 +267,584 @@ export default function KyllangPage() {
     };
   }, [slug, post]);
 
+
+  const categories = ["All", ...Array.from(new Set(posts.map((item) => item.category).filter(Boolean)))];
+  const visiblePosts = category === "All"
+    ? posts
+    : posts.filter((item) => item.category === category);
+
   return (
-    <main className="kyllang-page">
-      <header className="kyllang-header">
-        <a href="/" className="kyllang-brand">KYLLANG</a>
-        <a href="/" className="kyllang-home-link">Main news feed</a>
+    <main className="newspaper">
+      <header className="topbar">
+        <a className="back-link" href="/" aria-label="KYLLANG home">
+          <img
+            className="publisher-brand-wordmark"
+            src="/brand/kyllang-logo-cropped.png"
+            alt="KYLLANG — Meghalaya News and Stories"
+          />
+        </a>
       </header>
 
-      <section className="kyllang-intro">
-        <p className="kyllang-eyebrow">MEGHALAYA · THE HILLS · THE PEOPLE</p>
-        <h1>{slug ? "Kyllang" : "Short news. Local voices."}</h1>
-        <p>{SITE_DESCRIPTION}</p>
+      <section className="masthead">
+        <h1>KYLLANG <span>News</span></h1>
+        <p className="masthead-description">
+          Short news, local voices and stories from Meghalaya.
+        </p>
+        <div className="masthead-bottom">
+          <span>{posts.length.toLocaleString("en-IN")} ARTICLES</span>
+        </div>
+
+        <nav className="categories" aria-label="Article categories">
+          {categories.map((item) => (
+            <button
+              key={item}
+              type="button"
+              className={category === item ? "selected" : ""}
+              aria-pressed={category === item}
+              onClick={() => setCategory(item)}
+            >
+              {item}
+            </button>
+          ))}
+        </nav>
       </section>
 
-      {loading ? (
-        <p className="kyllang-message">Loading Kyllang...</p>
-      ) : error ? (
-        <p className="kyllang-message">{error}</p>
-      ) : slug ? (
-        !post ? (
-          <p className="kyllang-message">This Kyllang post could not be found.</p>
-        ) : (
-          <article className="kyllang-article">
-            <a className="kyllang-back" href="/kyllang">← All Kyllang posts</a>
-            {post.image_url && (
-              <img className="kyllang-hero" src={post.image_url} alt={post.title} />
-            )}
-            <div className="kyllang-meta">
-              <span>{post.category}</span>
-              <span>{formatDate(post.published_at)}</span>
-            </div>
-            <h1>{post.title}</h1>
-            <p className="kyllang-summary">{post.summary}</p>
-            {post.source_name && (
-              <p className="kyllang-source">Source: {post.source_name}</p>
-            )}
-            {post.editorial_note && (
-              <p className="kyllang-note">{post.editorial_note}</p>
-            )}
-            {post.verification_status === "unconfirmed" && (
-              <p className="kyllang-warning">
-                This information has not yet been independently confirmed.
-              </p>
-            )}
-          </article>
-        )
-      ) : posts.length === 0 ? (
-        <p className="kyllang-message">No Kyllang posts have been published yet.</p>
-      ) : (
-        <section className="kyllang-grid">
-          {posts.map((item) => (
-            <a className="kyllang-card" href={`/kyllang/${encodeURIComponent(item.slug)}`} key={item.id}>
-              {item.image_url ? (
-                <img src={item.image_url} alt={item.title} loading="lazy" />
-              ) : (
-                <div className="kyllang-image-placeholder">KYLLANG</div>
-              )}
-              <div className="kyllang-card-body">
-                <span className="kyllang-category">{item.category}</span>
-                <h2>{item.title}</h2>
-                <p>{item.summary}</p>
-                <span className="kyllang-date">{formatDate(item.published_at)}</span>
-              </div>
-            </a>
-          ))}
-        </section>
-      )}
+      <section className="archive">
+        <div className="archive-heading">
+          <div>
+            <div className="eyebrow">EXPLORE KYLLANG</div>
+            <h2>Latest stories</h2>
+          </div>
+        </div>
 
-      <footer className="kyllang-footer">
-        KYLLANG · News and updates from Meghalaya
+        {loading ? (
+          <div className="status">Loading Kyllang...</div>
+        ) : error ? (
+          <div className="status error">{error}</div>
+        ) : slug ? (
+          !post ? (
+            <div className="status">This Kyllang post could not be found.</div>
+          ) : (
+            <article className="kyllang-detail">
+              <a className="kyllang-back" href="/kyllang">
+                ← All Kyllang posts
+              </a>
+              <img
+                className="detail-image"
+                src={post.image_url || "/news-fallback.svg"}
+                alt={post.title}
+              />
+              <div className="article-meta">
+                <span>{post.category}</span>
+                <span>{formatDate(post.published_at)}</span>
+              </div>
+              <h2>{post.title}</h2>
+              <p className="detail-summary">{post.summary}</p>
+
+              {post.source_name && (
+                <p className="detail-note">Source: {post.source_name}</p>
+              )}
+              {post.editorial_note && (
+                <p className="detail-note">{post.editorial_note}</p>
+              )}
+              {post.verification_status === "unconfirmed" && (
+                <p className="detail-note warning">
+                  This information has not yet been independently confirmed.
+                </p>
+              )}
+            </article>
+          )
+        ) : visiblePosts.length === 0 ? (
+          <div className="status">No Kyllang posts have been published yet.</div>
+        ) : (
+          <>
+            <div className="results-line">
+              Showing {visiblePosts.length.toLocaleString("en-IN")} of{" "}
+              {posts.length.toLocaleString("en-IN")} articles
+            </div>
+
+            <div className="stories-grid">
+              {visiblePosts.map((item) => {
+                const expanded = expandedPostId === item.id;
+
+                return (
+                  <article className="story-card" key={item.id}>
+                    <div className="story-image">
+                      <img
+                        src={item.image_url || "/news-fallback.svg"}
+                        alt=""
+                        loading="lazy"
+                        onError={(event) => {
+                          event.currentTarget.src = "/news-fallback.svg";
+                        }}
+                      />
+                    </div>
+
+                    <div className="story-body">
+                      <div className="article-meta">
+                        <span>{item.category || "NEWS"}</span>
+                        <span>{formatDate(item.published_at)}</span>
+                      </div>
+
+                      <h3>{item.title}</h3>
+
+                      <button
+                        type="button"
+                        className="card-read"
+                        aria-expanded={expanded}
+                        onClick={() =>
+                          setExpandedPostId(expanded ? null : item.id)
+                        }
+                      >
+                        {expanded ? "Close story −" : "Read story +"}
+                      </button>
+
+                      {expanded && (
+                        <div className="expanded-story">
+                          <p>{item.summary}</p>
+
+                          {item.source_name && (
+                            <p className="detail-note">
+                              Source: {item.source_name}
+                            </p>
+                          )}
+                          {item.editorial_note && (
+                            <p className="detail-note">
+                              {item.editorial_note}
+                            </p>
+                          )}
+                          {item.verification_status === "unconfirmed" && (
+                            <p className="detail-note warning">
+                              This information has not yet been independently confirmed.
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </section>
+
+      <footer className="archive-footer">
+        <a href="/" className="archive-home-button" aria-label="Return to home">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" />
+          </svg>
+        </a>
+
+        <button
+          type="button"
+          className="archive-refresh-control"
+          aria-label="Refresh Kyllang archive"
+          title="Refresh Kyllang stories"
+          onClick={() => window.location.reload()}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 11a8 8 0 0 0-14.9-4M4 4v4h4M4 13a8 8 0 0 0 14.9 4M20 20v-4h-4" />
+          </svg>
+          <span>Refresh</span>
+        </button>
       </footer>
 
       <style>{`
-        .kyllang-page {
+        * { box-sizing: border-box; }
+
+        .newspaper {
           min-height: 100vh;
-          overflow-y: auto;
-          background: #F7F5EF;
-          color: #29272D;
-          padding: 0 20px 45px;
+          background: #FFF9F0;
+          color: #292B32;
           font-family: Arial, Helvetica, sans-serif;
+          padding: 0 24px 24px;
         }
-        .kyllang-header {
-          max-width: 920px;
+
+        .topbar {
+          max-width: 1180px;
+          height: 60px;
           margin: auto;
-          min-height: 65px;
+          display: flex;
+          align-items: center;
+          border-bottom: 1px solid #E9E3DA;
+        }
+
+        .back-link {
+          display: inline-flex;
+          align-items: center;
+          text-decoration: none;
+        }
+
+        .publisher-brand-wordmark {
+          display: block;
+          width: auto;
+          max-width: 150px;
+          max-height: 38px;
+          object-fit: contain;
+        }
+
+        .masthead {
+          max-width: 1180px;
+          margin: auto;
+          padding: 38px 0 22px;
+          border-bottom: 1px solid #E9E3DA;
+        }
+
+        .masthead h1 {
+          margin: 0;
+          color: #292B32;
+          font-size: clamp(34px, 6vw, 58px);
+          line-height: 1.05;
+          font-weight: 900;
+          letter-spacing: -.055em;
+        }
+
+        .masthead h1 span { color: #B94E32; }
+
+        .masthead-description {
+          margin: 10px 0 0;
+          color: #626B74;
+          font-size: 14px;
+        }
+
+        .masthead-bottom {
+          display: flex;
+          justify-content: space-between;
+          gap: 12px;
+          margin-top: 25px;
+          color: #737B83;
+          font-size: 10px;
+          font-weight: 800;
+          letter-spacing: .08em;
+        }
+
+        .categories {
+          display: flex;
+          gap: 8px;
+          overflow-x: auto;
+          padding: 20px 0 2px;
+          scrollbar-width: none;
+        }
+
+        .categories::-webkit-scrollbar { display: none; }
+
+        .categories button {
+          flex: 0 0 auto;
+          border: 1px solid #E9E3DA;
+          border-radius: 30px;
+          padding: 9px 15px;
+          background: #fff;
+          color: #555B64;
+          font-size: 11px;
+          font-weight: 750;
+          cursor: pointer;
+        }
+
+        .categories button.selected {
+          background: #B94E32;
+          border-color: #B94E32;
+          color: #fff;
+        }
+
+        .archive {
+          max-width: 1180px;
+          margin: 0 auto;
+          padding: 30px 0 55px;
+        }
+
+        .archive-heading h2 {
+          margin: 7px 0 0;
+          color: #292B32;
+          font-size: 28px;
+          font-weight: 850;
+          letter-spacing: -.04em;
+        }
+
+        .eyebrow {
+          color: #B94E32;
+          font-size: 10px;
+          font-weight: 850;
+          letter-spacing: .1em;
+        }
+
+        .results-line {
+          padding: 15px 0;
+          color: #737B83;
+          font-size: 11px;
+        }
+
+        .stories-grid {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 22px;
+        }
+
+        .story-card {
+          min-width: 0;
+          overflow: hidden;
+          background: #fff;
+          border: 1px solid #E9E3DA;
+          border-radius: 16px;
+          box-shadow: 0 8px 26px rgba(41,43,50,.055);
+        }
+
+        .story-image {
+          display: block;
+          overflow: hidden;
+          aspect-ratio: 16 / 9;
+          background: #EAF4FA;
+        }
+
+        .story-image img {
+          width: 100%;
+          height: 100%;
+          display: block;
+          object-fit: cover;
+        }
+
+        .story-body { padding: 17px; }
+
+        .article-meta {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 12px;
+          color: #737B83;
+          font-size: 10px;
+          font-weight: 750;
+        }
+
+        .article-meta span:first-child { color: #287FAE; }
+
+        .story-card h3 {
+          margin: 12px 0 0;
+          color: #292B32;
+          font-size: 18px;
+          line-height: 1.3;
+          font-weight: 850;
+          letter-spacing: -.025em;
+        }
+
+        .card-read {
+          display: inline-block;
+          margin-top: 16px;
+          padding: 0;
+          border: 0;
+          background: transparent;
+          color: #B94E32;
+          font: inherit;
+          font-size: 11px;
+          font-weight: 850;
+          cursor: pointer;
+        }
+
+        .expanded-story {
+          margin-top: 14px;
+          padding-top: 13px;
+          border-top: 1px solid #E9E3DA;
+        }
+
+        .expanded-story p {
+          margin: 0 0 10px;
+          color: #626B74;
+          font-size: 13px;
+          line-height: 1.7;
+        }
+
+        .detail-note {
+          padding: 10px 12px;
+          border-left: 3px solid #B94E32;
+          background: #FFF9F0;
+          color: #626B74 !important;
+          font-size: 11px !important;
+        }
+
+        .detail-note.warning { border-color: #E5A84B; }
+
+        .status {
+          padding: 55px 20px;
+          text-align: center;
+          color: #626B74;
+          background: #fff;
+          border: 1px solid #E9E3DA;
+          border-radius: 14px;
+        }
+
+        .status.error { color: #B94E32; }
+
+        .archive-footer {
+          max-width: 1180px;
+          margin: 0 auto;
+          padding: 18px 0;
           display: flex;
           align-items: center;
           justify-content: space-between;
-          border-bottom: 1px solid #E8E2D9;
+          border-top: 1px solid #E9E3DA;
+          color: #737B83;
         }
-        .kyllang-brand {
-          color: #45364B;
-          font-size: 22px;
-          font-weight: 900;
-          letter-spacing: 1.5px;
-          text-decoration: none;
-        }
-        .kyllang-home-link, .kyllang-back {
-          color: #8A4B40;
-          font-size: 13px;
-          font-weight: 700;
-          text-decoration: none;
-        }
-        .kyllang-intro, .kyllang-grid, .kyllang-article {
-          max-width: 920px;
-          margin: auto;
-        }
-        .kyllang-intro { padding: 38px 0 24px; }
-        .kyllang-eyebrow, .kyllang-category {
-          color: #A45C4E;
-          font-size: 10px;
-          font-weight: 800;
-          letter-spacing: 1.3px;
-          text-transform: uppercase;
-        }
-        .kyllang-intro h1 {
-          margin: 10px 0;
-          font-size: clamp(30px, 6vw, 48px);
-          letter-spacing: -1.5px;
-        }
-        .kyllang-intro > p:last-child {
-          color: #716D70;
-          line-height: 1.6;
-        }
-        .kyllang-grid {
-          display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 18px;
-        }
-        .kyllang-card {
-          overflow: hidden;
-          border: 1px solid #E8E2D9;
-          border-radius: 15px;
-          background: white;
-          color: inherit;
-          text-decoration: none;
-        }
-        .kyllang-card img, .kyllang-image-placeholder {
-          width: 100%;
-          aspect-ratio: 16 / 9;
-          object-fit: cover;
-          display: block;
-        }
-        .kyllang-image-placeholder {
+
+        .archive-home-button {
+          width: 36px;
+          height: 36px;
           display: grid;
           place-items: center;
-          background: #EAE5DC;
-          color: #8A4B40;
-          font-weight: 900;
-          letter-spacing: 2px;
+          border: 1px solid #E9E3DA;
+          border-radius: 50%;
+          color: #B94E32;
         }
-        .kyllang-card-body { padding: 16px; }
-        .kyllang-card h2 {
-          margin: 8px 0;
-          font-size: 19px;
-          line-height: 1.35;
+
+        .archive-home-button svg,
+        .archive-refresh-control svg {
+          width: 17px;
+          height: 17px;
+          fill: none;
+          stroke: currentColor;
+          stroke-width: 1.8;
+          stroke-linecap: round;
+          stroke-linejoin: round;
         }
-        .kyllang-card p, .kyllang-summary {
-          color: #625E62;
-          line-height: 1.65;
+
+        .archive-refresh-control {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          border: 0;
+          background: transparent;
+          color: #B94E32;
+          font-size: 11px;
+          font-weight: 800;
+          cursor: pointer;
         }
-        .kyllang-date { color: #898388; font-size: 11px; }
-        .kyllang-article { padding-top: 25px; }
-        .kyllang-hero {
+
+        .kyllang-detail {
+          max-width: 820px;
+          margin: 0 auto;
+          padding: 25px 0;
+        }
+
+        .kyllang-back {
+          display: inline-block;
+          margin-bottom: 18px;
+          color: #B94E32;
+          text-decoration: none;
+          font-size: 12px;
+          font-weight: 800;
+        }
+
+        .detail-image {
           display: block;
           width: 100%;
           max-height: 460px;
           object-fit: cover;
-          border-radius: 15px;
-          margin: 22px 0;
+          border-radius: 14px;
+          margin-bottom: 20px;
         }
-        .kyllang-meta {
-          display: flex;
-          gap: 15px;
-          color: #8A4B40;
-          font-size: 12px;
-          font-weight: 700;
-        }
-        .kyllang-article h1 {
-          font-size: clamp(27px, 5vw, 42px);
+
+        .kyllang-detail h2 {
+          font-size: clamp(26px, 5vw, 42px);
           line-height: 1.2;
         }
-        .kyllang-summary { font-size: 18px; }
-        .kyllang-source, .kyllang-note, .kyllang-warning {
-          padding: 12px 15px;
-          border-left: 3px solid #D96C5F;
-          background: white;
-          color: #625E62;
-          font-size: 13px;
+
+        .detail-summary {
+          color: #626B74;
+          font-size: 17px;
+          line-height: 1.7;
         }
-        .kyllang-warning { border-color: #E5A84B; }
-        .kyllang-message {
-          max-width: 920px;
-          margin: 35px auto;
-          color: #716D70;
+
+        @media (max-width: 760px) {
+          .newspaper { padding-left: 16px; padding-right: 16px; }
+          .stories-grid { grid-template-columns: 1fr; gap: 12px; }
+
+          .story-card {
+            display: grid;
+            grid-template-columns: 112px minmax(0, 1fr);
+            align-items: stretch;
+          }
+
+          .story-image {
+            aspect-ratio: 1 / 1;
+            min-height: 112px;
+          }
+
+          .story-body { padding: 12px; }
+          .story-card h3 { margin-top: 9px; font-size: 15px; line-height: 1.35; }
+          .article-meta { font-size: 8px; gap: 7px; }
+          .card-read { margin-top: 10px; font-size: 10px; }
         }
-        .kyllang-footer {
-          max-width: 920px;
-          margin: 50px auto 0;
-          padding-top: 18px;
-          border-top: 1px solid #E8E2D9;
-          color: #898388;
-          font-size: 11px;
+
+        @media (max-width: 380px) {
+          .newspaper { padding-left: 12px; padding-right: 12px; }
+          .story-card { grid-template-columns: 96px minmax(0, 1fr); }
+          .story-image { min-height: 96px; }
+          .story-body { padding: 10px; }
+          .story-card h3 { font-size: 14px; }
         }
-        @media (max-width: 600px) {
-          .kyllang-page { padding-left: 15px; padding-right: 15px; }
-          .kyllang-grid { grid-template-columns: 1fr; gap: 13px; }
-          .kyllang-intro { padding-top: 28px; }
+
+        /* Match Shillong Times header and footer */
+        .newspaper {
+          height: 100vh; height: 100dvh; min-height: 0;
+          display: flex; flex-direction: column; overflow: hidden;
+          padding: 0 16px env(safe-area-inset-bottom);
+        }
+        .topbar {
+          flex: 0 0 auto; width: 100%; max-width: 720px;
+          height: auto; min-height: 43px; margin: 0;
+          padding: 2px 3px 5px; border: 0;
+        }
+        .publisher-brand-wordmark {
+          flex-shrink: 0; width: 220px; max-width: none;
+          height: auto; max-height: 50px; object-position: left center;
+        }
+        .masthead { flex: 0 0 auto; width: 100%; padding: 18px 0 10px; }
+        .masthead h1 { font-size: 22px; letter-spacing: -1.2px; }
+        .masthead-bottom { margin-top: 8px; }
+        .categories { padding-top: 10px; }
+        .archive {
+          flex: 1; width: 100%; min-height: 0;
+          overflow-y: auto; padding: 15px 0 24px;
+        }
+        .archive-footer {
+          flex: 0 0 48px; width: 100%; max-width: 720px;
+          min-height: 48px; margin: 0 auto; padding: 2px 0 0;
+          justify-content: center; gap: 12px;
+        }
+        .archive-home-button {
+          width: 34px; height: 30px; padding: 5px;
+          border: 0; border-radius: 9px;
+        }
+        .archive-home-button svg,
+        .archive-refresh-control svg { width: 19px; height: 19px; }
+        .archive-refresh-control {
+          flex-direction: column; justify-content: center;
+          gap: 2px; width: 48px; height: 42px; padding: 3px;
+        }
+        .archive-refresh-control span { font-size: 8px; line-height: 1; }
+
+        /* Keep header and footer fixed; scroll only the archive */
+        .newspaper {
+          height: 100vh;
+          height: 100dvh;
+          min-height: 0;
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+        }
+
+        .topbar,
+        .masthead,
+        .archive-footer {
+          flex-shrink: 0;
+        }
+
+        .archive {
+          flex: 1 1 auto;
+          min-height: 0;
+          overflow-y: auto;
+          overscroll-behavior: contain;
+          -webkit-overflow-scrolling: touch;
         }
       `}</style>
     </main>
   );
+
 }
