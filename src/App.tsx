@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import ShillongTimesPage from "./ShillongTimesPage";
 import NongsainHimaPage from "./NongsainHimaPage";
 import { usePagedArticles } from "./hooks/usePagedArticles";
+
+const KyllangPage = lazy(() => import("./KyllangPage"));
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -31,6 +33,17 @@ type NewsItem = {
 };
 
 export default function App() {
+  if (
+    window.location.pathname === "/kyllang" ||
+    window.location.pathname.startsWith("/kyllang/")
+  ) {
+    return (
+      <Suspense fallback={<div>Loading Kyllang...</div>}>
+        <KyllangPage />
+      </Suspense>
+    );
+  }
+
   if (window.location.pathname === "/the-shillong-times") {
     return <ShillongTimesPage />;
   }
