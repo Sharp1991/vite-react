@@ -49,18 +49,32 @@ function setMeta(name: string, content: string, property = false) {
   element.content = content;
 }
 
-function setSeo(title: string, description: string, url: string, image?: string) {
+function setSeo(
+  title: string,
+  description: string,
+  url: string,
+  image?: string,
+  type: "website" | "article" = "website",
+  publishedAt?: string | null,
+  category?: string
+) {
   document.title = title;
   setMeta("description", description);
-  setMeta("og:type", "article", true);
+  setMeta("og:type", type, true);
   setMeta("og:site_name", SITE_NAME, true);
   setMeta("og:title", title, true);
   setMeta("og:description", description, true);
   setMeta("og:url", url, true);
   setMeta("twitter:card", "summary_large_image");
+  setMeta("twitter:title", title);
+  setMeta("twitter:description", description);
+
+  setMeta("article:published_time", publishedAt ?? "", true);
+  setMeta("article:section", category ?? "", true);
 
   if (image) {
     setMeta("og:image", image, true);
+    setMeta("og:image:alt", title, true);
     setMeta("twitter:image", image);
   }
 
@@ -229,21 +243,39 @@ export default function KyllangPage() {
 
     if (slug && post) {
       const url = `${baseUrl}/kyllang/${encodeURIComponent(post.slug)}`;
-      setSeo(`${post.title} | KYLLANG`, post.summary, url, post.image_url ?? undefined);
+      setSeo(
+        `${post.title} | KYLLANG`,
+        post.summary,
+        url,
+        post.image_url ?? undefined,
+        "article",
+        post.published_at,
+        post.category
+      );
 
       const schema = {
         "@context": "https://schema.org",
         "@type": "NewsArticle",
         headline: post.title,
         description: post.summary,
+        url,
         image: post.image_url ? [post.image_url] : undefined,
+        thumbnailUrl: post.image_url ?? undefined,
         datePublished: post.published_at ?? undefined,
+        articleSection: post.category || undefined,
         publisher: {
           "@type": "Organization",
           name: SITE_NAME,
           url: baseUrl,
+          logo: {
+            "@type": "ImageObject",
+            url: `${baseUrl}/brand/kyllang-logo-cropped.png`,
+          },
         },
-        mainEntityOfPage: url,
+        mainEntityOfPage: {
+          "@type": "WebPage",
+          "@id": url,
+        },
       };
 
       let script = document.getElementById("kyllang-article-schema");
