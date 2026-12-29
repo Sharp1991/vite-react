@@ -40,7 +40,6 @@ export default function NongsainHimaPage() {
       if (remaining < 700 && hasMore && !loading && !loadingMore && articles.length > 0) loadMore();
     };
     archive.addEventListener("scroll", checkScroll, { passive: true });
-    checkScroll();
     return () => archive.removeEventListener("scroll", checkScroll);
   }, [articles.length, hasMore, loading, loadingMore, loadMore]);
 
