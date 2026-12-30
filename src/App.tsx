@@ -535,7 +535,7 @@ function HomeFeed() {
                     <p className="summary">{news.summary}</p>
                     <a
                       className="article-link"
-                      href={news.source === "Kyllang News" ? `/kyllang/news-${news.id}` : news.link}
+                      href={news.source === "Kyllang News" ? (news.link.startsWith("/kyllang/") ? news.link : `/kyllang/news-${news.id}`) : news.link}
                       target={news.source === "Kyllang News" ? undefined : "_blank"}
                       rel={news.source === "Kyllang News" ? undefined : "noopener noreferrer"}
                     >
