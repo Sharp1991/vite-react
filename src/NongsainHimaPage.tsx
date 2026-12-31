@@ -1349,39 +1349,120 @@ export default function NongsainHimaPage() {
         }
 
 
-        /* Installed PWA layout: compact publisher controls */
+        /* Installed PWA only: compact archive controls without changing browser layout */
         @media (display-mode: standalone) {
           .newspaper {
             height: 100dvh;
             min-height: 0;
+            overflow: hidden;
             padding-bottom: env(safe-area-inset-bottom);
           }
 
           .topbar {
-            min-height: 40px !important;
-            padding: 0 3px 3px;
+            box-sizing: border-box;
+            display: flex;
+            flex: 0 0 38px !important;
+            height: 38px !important;
+            min-height: 38px !important;
+            margin: 0;
+            padding: 0 3px !important;
+            overflow: hidden;
+          }
+
+          .topbar .back-link {
+            display: flex;
+            align-items: center;
+            height: 100%;
           }
 
           .publisher-brand-wordmark {
-            width: 190px;
-            max-height: 38px;
+            display: block;
+            flex-shrink: 0;
+            width: 170px;
+            height: 32px;
+            max-height: 32px;
+            object-fit: contain;
+            object-position: left center;
+          }
+
+          .masthead {
+            flex: 0 0 auto;
+            min-height: 0;
+            margin: 0;
+            padding: 8px 0 7px !important;
+            text-align: left;
+          }
+
+          .masthead h1 {
+            margin: 0 0 4px !important;
+            font-size: 20px !important;
+            line-height: 1.05 !important;
+            letter-spacing: -0.7px;
+          }
+
+          .masthead-bottom {
+            margin: 0;
+            font-size: 8px;
+            line-height: 1.1;
+          }
+
+          .masthead .categories {
+            display: flex;
+            flex-wrap: nowrap !important;
+            justify-content: flex-start;
+            gap: 5px;
+            min-width: 0;
+            margin: 0;
+            padding: 6px 0 0 !important;
+            overflow-x: auto;
+            overflow-y: hidden;
+            overscroll-behavior-x: contain;
+            scrollbar-width: none;
+            -webkit-overflow-scrolling: touch;
+          }
+
+          .masthead .categories::-webkit-scrollbar {
+            display: none;
+          }
+
+          .masthead .categories button {
+            flex: 0 0 auto;
+            padding: 5px 8px !important;
+            font-size: 9px !important;
+            line-height: 1.1;
+            white-space: nowrap;
+          }
+
+          .archive {
+            flex: 1 1 0;
+            min-height: 0;
+            padding-top: 10px;
+            padding-bottom: 12px;
+            overflow-y: auto;
+            overscroll-behavior: contain;
           }
 
           .archive-footer {
-            flex: 0 0 42px;
-            min-height: 42px;
-            margin: 0 auto;
+            box-sizing: border-box;
+            display: flex;
+            flex: 0 0 38px;
+            height: 38px;
+            min-height: 38px;
+            width: 100%;
+            margin: 0;
             padding: 0;
+            justify-content: center;
+            align-items: center;
           }
 
           .archive-home-button {
-            width: 32px;
+            width: 30px;
             height: 28px;
           }
 
           .archive-refresh-control {
-            width: 42px;
-            height: 36px;
+            width: 40px;
+            height: 34px;
           }
         }
 
