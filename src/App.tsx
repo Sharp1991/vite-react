@@ -2046,6 +2046,37 @@ body {
           padding: 8px 12px;
         }
 
+
+        /* Installed PWA layout: keep the home controls inside the visible viewport */
+        @media (display-mode: standalone) {
+          .app {
+            height: 100dvh;
+            max-height: 100dvh;
+            min-height: 0;
+          }
+
+          .page {
+            height: 100%;
+            min-height: 0;
+            overflow: hidden;
+          }
+
+          .news-card,
+          .message {
+            flex: 1 1 0;
+            min-height: 0;
+          }
+
+          .footer {
+            flex: 0 0 36px;
+            min-height: 36px;
+            margin: 0;
+            padding: 0;
+            position: relative;
+            z-index: 10;
+          }
+        }
+
       `}</style>
     </main>
   );

@@ -1348,6 +1348,43 @@ export default function NongsainHimaPage() {
           to { transform: rotate(360deg); }
         }
 
+
+        /* Installed PWA layout: compact publisher controls */
+        @media (display-mode: standalone) {
+          .newspaper {
+            height: 100dvh;
+            min-height: 0;
+            padding-bottom: env(safe-area-inset-bottom);
+          }
+
+          .topbar {
+            min-height: 40px !important;
+            padding: 0 3px 3px;
+          }
+
+          .publisher-brand-wordmark {
+            width: 190px;
+            max-height: 38px;
+          }
+
+          .archive-footer {
+            flex: 0 0 42px;
+            min-height: 42px;
+            margin: 0 auto;
+            padding: 0;
+          }
+
+          .archive-home-button {
+            width: 32px;
+            height: 28px;
+          }
+
+          .archive-refresh-control {
+            width: 42px;
+            height: 36px;
+          }
+        }
+
       `}</style>
     </main>
   );
